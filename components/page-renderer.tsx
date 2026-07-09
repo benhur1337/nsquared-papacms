@@ -1,0 +1,127 @@
+import Image from "next/image";
+import {
+  containerClasses,
+  getButtonStyle,
+  getFlexContainerClass,
+  getFlexStyle,
+  getImageStyle,
+  getSizedContainerStyle,
+  getTypographyStyle,
+  getVideoStyle,
+  type RenderSurface,
+} from "@/components/page-renderer-shared";
+import type { ContainerNode, PageDocument, PageNode } from "@/src/page-document";
+
+export function PageRenderer({
+  document,
+  surface = "page",
+}: {
+  document: PageDocument;
+  surface?: RenderSurface;
+}) {
+  return <RenderNode node={document.root} surface={surface} />;
+}
+
+function RenderNode({ node, surface }: { node: PageNode; surface: RenderSurface }) {
+  if (node.type === "heading") {
+    return (
+      <h1 style={getTypographyStyle(node)}>
+        {node.props.text}
+      </h1>
+    );
+  }
+
+  if (node.type === "paragraph") {
+    return <p style={getTypographyStyle(node)}>{node.props.text}</p>;
+  }
+
+  if (node.type === "image") {
+    return (
+      <Image
+        alt={node.props.alt}
+        height={node.props.height}
+        src={node.props.src}
+        style={getImageStyle(node)}
+        unoptimized
+        width={node.props.width}
+      />
+    );
+  }
+
+  if (node.type === "video") {
+    return (
+      <video
+        autoPlay={node.props.autoplay}
+        controls={node.props.controls}
+        loop={node.props.loop}
+        muted={node.props.muted}
+        src={node.props.src}
+        style={getVideoStyle(node)}
+      />
+    );
+  }
+
+  if (node.type === "button") {
+    return (
+      <a className="cms-button" href={node.props.href} style={getButtonStyle(node)}>
+        {node.props.text}
+      </a>
+    );
+  }
+
+  if (node.type === "container") {
+    return (
+      <Container
+        className={containerClasses.container}
+        node={node}
+        style={getSizedContainerStyle(node)}
+      >
+        {node.children.map((child) => (
+          <RenderNode key={child.id} node={child} surface={surface} />
+        ))}
+      </Container>
+    );
+  }
+
+  if (node.type === "row" || node.type === "column") {
+    return (
+      <Container className={getFlexContainerClass(node)} node={node} style={getFlexStyle(node)}>
+        {node.children.map((child) => (
+          <RenderNode key={child.id} node={child} surface={surface} />
+        ))}
+      </Container>
+    );
+  }
+
+  return (
+    <Container
+      className={containerClasses.section}
+      node={node}
+      style={getSizedContainerStyle(node)}
+    >
+      {node.children.map((child) => (
+        <RenderNode key={child.id} node={child} surface={surface} />
+      ))}
+    </Container>
+  );
+}
+
+function Container({
+  children,
+  className,
+  node,
+  style,
+}: {
+  children: React.ReactNode;
+  className: string;
+  node: ContainerNode;
+  style?: React.CSSProperties;
+}) {
+  const Tag = node.type === "section" ? "section" : "div";
+
+  return (
+    <Tag className={className} style={style}>
+      {children}
+    </Tag>
+  );
+}

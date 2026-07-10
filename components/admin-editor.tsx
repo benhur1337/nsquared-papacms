@@ -28,13 +28,12 @@ import {
   SlidersHorizontal,
   Trash2,
   TriangleAlert,
-  Upload,
   Video as VideoIcon,
   type LucideIcon,
 } from "lucide-react";
 import { savePageContent } from "@/lib/actions";
-import { useUploadThing } from "@/lib/uploadthing";
 import { EditablePageRenderer } from "@/components/editable-page-renderer";
+import { UploadInput } from "@/components/upload-input";
 import {
   type ContainerNode,
   type FlexAlignItems,
@@ -777,7 +776,7 @@ function Canvas({
           }}
         >
           <div
-            className="mx-auto h-[min(720px,calc(100vh-10rem))] w-full max-w-[1100px] overflow-hidden rounded-lg border border-zinc-200 bg-white shadow-lg ring-1 ring-zinc-950/5"
+            className="mx-auto h-[min(720px,calc(100vh-10rem))] w-full max-w-[1100px] overflow-y-auto rounded-lg border border-zinc-200 bg-white shadow-lg ring-1 ring-zinc-950/5"
             onClick={() => setSelectedId(document.root.id)}
           >
             <EditableFrame isSelected={selectedId === document.root.id}>
@@ -807,7 +806,7 @@ function EditableFrame({
   isSelected: boolean;
 }) {
   return (
-    <div className={`h-full ${isSelected ? "outline outline-2 outline-zinc-950" : ""}`}>
+    <div className={`min-h-full ${isSelected ? "outline outline-2 outline-zinc-950" : ""}`}>
       {children}
     </div>
   );
@@ -951,77 +950,6 @@ function TextInput({
         onChange={(event) => onChange(event.target.value)}
         value={value}
       />
-    </label>
-  );
-}
-
-function UploadInput({
-  accept,
-  endpoint,
-  label,
-  onChange,
-  value,
-}: {
-  accept: string;
-  endpoint: "imageUploader" | "videoUploader" | "documentUploader";
-  label: string;
-  onChange: (value: string) => void;
-  value: string;
-}) {
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const [error, setError] = useState<string | null>(null);
-  const { startUpload, isUploading } = useUploadThing(endpoint, {
-    onClientUploadComplete: (files) => {
-      const url = files[0]?.serverData?.url;
-
-      if (url) {
-        onChange(url);
-      }
-
-      setError(null);
-    },
-    onUploadError: (uploadError) => {
-      setError(uploadError.message);
-    },
-  });
-
-  return (
-    <label className="block text-sm">
-      <span className="mb-1.5 block font-medium text-zinc-600">{label}</span>
-      <div className="flex gap-2">
-        <input
-          className="min-w-0 flex-1 rounded-lg border border-zinc-300 px-3 py-2 text-sm outline-none transition-colors focus:border-zinc-950 focus:ring-2 focus:ring-zinc-950/10"
-          onChange={(event) => onChange(event.target.value)}
-          value={value}
-        />
-        <button
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-zinc-300 text-zinc-500 transition-colors hover:border-zinc-950/20 hover:bg-zinc-50 hover:text-zinc-950 disabled:cursor-not-allowed disabled:opacity-50"
-          disabled={isUploading}
-          onClick={() => fileInputRef.current?.click()}
-          type="button"
-        >
-          {isUploading ? (
-            <LoaderCircle className="h-4 w-4 animate-spin" />
-          ) : (
-            <Upload className="h-4 w-4" />
-          )}
-        </button>
-        <input
-          accept={accept}
-          className="hidden"
-          onChange={(event) => {
-            const file = event.target.files?.[0];
-            event.target.value = "";
-
-            if (file) {
-              void startUpload([file]);
-            }
-          }}
-          ref={fileInputRef}
-          type="file"
-        />
-      </div>
-      {error ? <p className="mt-1.5 text-xs text-red-600">{error}</p> : null}
     </label>
   );
 }

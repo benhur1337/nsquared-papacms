@@ -20,10 +20,11 @@ driving the visual editor's UI — write the JSON and insert it.
 4. **Stop there.** Seeding only creates a database row. It does **not**
    create a Next.js route. Tell the user what slug you used and that two
    manual steps remain (see [What the agent does NOT do](#what-the-agent-does-not-do)):
-   - Open `/admin/dashboard` — the seeded page already appears in the list
-     (no need to use "+ New Page") and can be opened at
-     `/admin/editor?slug=<slug>` for a human pass (copy edits, image swaps,
-     spacing tweaks).
+   - Open `/admin/dashboard` (sign in first — the admin area is
+     password-protected, see [Admin authentication](#admin-authentication)) —
+     the seeded page already appears in the list (no need to use "+ New Page")
+     and can be opened at `/admin/editor?slug=<slug>` for a human pass (copy
+     edits, image swaps, spacing tweaks).
    - If the page needs to be publicly reachable at its slug, create the
      matching `app/<slug>/page.tsx` route file yourself (template provided
      below) — this repo does not scaffold routes automatically.
@@ -37,8 +38,10 @@ driving the visual editor's UI — write the JSON and insert it.
   welcomePageDocument }`. Writing the full JSON directly is more precise.
 - Does not need to touch UploadThing to design a page. Use a placeholder
   `src` (or an existing public URL) for images/videos; a human can swap it
-  for a real upload later via the editor's upload button next to the
-  Source/Href field on Image, Video, and Button blocks.
+  for a real upload later via the editor. Each Image, Video, and Button block
+  has, next to its Source/Href field, an upload button (with a live progress
+  bar) and a "pick from previously uploaded files" browser that lists media
+  already in UploadThing storage.
 
 ## Schema reference
 
@@ -319,8 +322,9 @@ plain `.insert()` so the script is safe to re-run while iterating on content
 
 Seeding never creates route files. `app/page.tsx` (the only existing public
 route) reads the incoming pathname via a `x-pathname` header set by
-`middleware.ts` and looks up `pages.slug === pathname`. To make another slug
-publicly reachable, copy this exact pattern into `app/<slug>/page.tsx`:
+`proxy.ts` (Next.js 16 renamed Middleware to Proxy) and looks up
+`pages.slug === pathname`. To make another slug publicly reachable, copy this
+exact pattern into `app/<slug>/page.tsx`:
 
 ```tsx
 // app/about/page.tsx
@@ -338,10 +342,29 @@ export default async function Page() {
 }
 ```
 
-This snippet is identical for every slug — `middleware.ts` already handles
+This snippet is identical for every slug — `proxy.ts` already handles
 routing the right pathname to it. Only do this step if the user actually
 asks for the page to go live at a URL; otherwise leave it seeded-but-unrouted
 so a human can review it in `/admin/editor` first.
+
+Public routes like this are **not** behind auth — only `/admin/*` requires a
+login. Seeded pages you don't route stay reachable to a signed-in human via
+`/admin/editor?slug=<slug>`.
+
+## Admin authentication
+
+The `/admin` area (dashboard and editor) is gated behind a single shared
+admin login, configured with `PAPACMS_USERNAME` / `PAPACMS_PASSWORD` in
+`.env`. `proxy.ts` redirects unauthenticated `/admin/*` requests to
+`/admin/login`, and each admin page plus the mutating server actions
+(`savePageContent`, `createPage`) and the UploadThing endpoints re-verify the
+session server-side via `verifySession()` from `lib/session.ts`. Sessions are
+signed JWTs stored in an HttpOnly cookie (see `lib/auth.ts` and
+`lib/session.ts`).
+
+This matters for seeding: inserting a row with `db`/`pagesTable` writes
+straight to Postgres and bypasses auth entirely — you never need credentials
+to seed. You only hit the login when a human opens `/admin` in a browser.
 
 ## Reference: key files
 
@@ -354,6 +377,10 @@ so a human can review it in `/admin/editor` first.
 | `lib/slug.ts` | `normalizeSlug()` |
 | `components/page-renderer.tsx` | Read-only renderer used by public routes |
 | `components/admin-editor.tsx` | Visual drag-and-drop editor (`/admin/editor`) |
-| `app/admin/dashboard/page.tsx` | Lists all pages, "+ New Page" dialog |
+| `app/admin/dashboard/page.tsx` | Lists all pages, "+ New Page" dialog, log-out |
 | `app/admin/editor/page.tsx` | Editor route, reads `?slug=` |
-| `middleware.ts` | Sets the `x-pathname` header every route reads |
+| `app/admin/login/page.tsx` | Admin login form |
+| `lib/auth.ts` | `login`/`logout` server actions |
+| `lib/session.ts` | JWT session cookie: `createSession`/`verifySession` |
+| `lib/media.ts` | `listMediaFiles()` — lists uploaded files for the editor picker |
+| `proxy.ts` | Sets `x-pathname`; redirects unauthenticated `/admin/*` to login |

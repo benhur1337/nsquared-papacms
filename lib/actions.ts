@@ -4,6 +4,7 @@ import { desc, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { normalizePageDocument, welcomePageDocument, type PageDocument } from "@/src/page-document";
 import { normalizeSlug } from "@/lib/slug";
+import { verifySession } from "@/lib/session";
 import { pagesTable } from "@/src/db/schema";
 import { db } from "@/src/index";
 
@@ -25,6 +26,10 @@ export async function getPageContent(slug: string) {
 }
 
 export async function savePageContent(slug: string, content: PageDocument) {
+  if (!(await verifySession())) {
+    throw new Error("Unauthorized");
+  }
+
   const normalizedContent = normalizePageDocument(content);
   const [page] = await db
     .select({ id: pagesTable.id })
@@ -68,6 +73,10 @@ export async function createPage(
   title: string,
   slug: string,
 ): Promise<{ success: true; slug: string } | { success: false; error: string }> {
+  if (!(await verifySession())) {
+    return { success: false, error: "Unauthorized. Please log in again." };
+  }
+
   const trimmedTitle = title.trim();
   const normalizedSlug = normalizeSlug(slug);
 

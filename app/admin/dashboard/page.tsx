@@ -1,9 +1,18 @@
 import Link from "next/link";
-import { FileText, LayoutDashboard } from "lucide-react";
+import { redirect } from "next/navigation";
+import { FileText, LayoutDashboard, LogOut } from "lucide-react";
 import { getAllPages } from "@/lib/actions";
+import { logout } from "@/lib/auth";
+import { verifySession } from "@/lib/session";
 import { NewPageDialog } from "@/components/new-page-dialog";
 
 export default async function DashboardPage() {
+  const session = await verifySession();
+
+  if (!session) {
+    redirect("/admin/login");
+  }
+
   const pages = await getAllPages();
 
   return (
@@ -19,7 +28,18 @@ export default async function DashboardPage() {
               <p className="text-sm text-zinc-500">{pages.length} page{pages.length === 1 ? "" : "s"}</p>
             </div>
           </div>
-          <NewPageDialog />
+          <div className="flex items-center gap-2">
+            <NewPageDialog />
+            <form action={logout}>
+              <button
+                className="flex items-center gap-2 rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm font-medium text-zinc-600 shadow-sm transition-colors hover:border-zinc-300 hover:bg-zinc-50 hover:text-zinc-950"
+                type="submit"
+              >
+                <LogOut className="h-4 w-4" />
+                Log out
+              </button>
+            </form>
+          </div>
         </div>
 
         {pages.length === 0 ? (

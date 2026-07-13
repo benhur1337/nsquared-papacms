@@ -1,4 +1,6 @@
 import Image from "next/image";
+import { getFormById } from "@/lib/form-actions";
+import { CmsForm } from "@/components/cms-form";
 import {
   containerClasses,
   getButtonStyle,
@@ -61,6 +63,10 @@ function RenderNode({ node, surface }: { node: PageNode; surface: RenderSurface 
     );
   }
 
+  if (node.type === "form") {
+    return <FormBlock formId={node.props.formId} />;
+  }
+
   if (node.type === "button") {
     return (
       <a className="cms-button" href={node.props.href} style={getButtonStyle(node)}>
@@ -104,6 +110,20 @@ function RenderNode({ node, surface }: { node: PageNode; surface: RenderSurface 
       ))}
     </Container>
   );
+}
+
+async function FormBlock({ formId }: { formId: number | null }) {
+  if (!formId) {
+    return null;
+  }
+
+  const form = await getFormById(formId);
+
+  if (!form) {
+    return null;
+  }
+
+  return <CmsForm document={form.content} formId={form.id} />;
 }
 
 function Container({

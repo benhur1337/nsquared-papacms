@@ -12,7 +12,8 @@ export type PageNode =
   | ParagraphNode
   | ImageNode
   | VideoNode
-  | ButtonNode;
+  | ButtonNode
+  | FormNode;
 export type ContainerNode = SectionNode | ContainerBlockNode | RowNode | ColumnNode;
 export type FlexAlignItems = "start" | "center" | "end" | "stretch";
 export type FlexJustifyContent = "start" | "center" | "end" | "between" | "around";
@@ -121,6 +122,14 @@ export type VideoNode = {
     autoplay: boolean;
     loop: boolean;
     muted: boolean;
+  };
+};
+
+export type FormNode = {
+  id: string;
+  type: "form";
+  props: {
+    formId: number | null;
   };
 };
 
@@ -275,6 +284,15 @@ function normalizeContainerNames(node: PageNode, isRoot = false): PageNode {
     };
   }
 
+  if (node.type === "form") {
+    return {
+      ...node,
+      props: {
+        formId: isPositiveNumber(node.props.formId) ? node.props.formId : null,
+      },
+    };
+  }
+
   return {
     ...node,
     props: {
@@ -309,6 +327,10 @@ function isPageNode(value: unknown): value is PageNode {
   }
 
   if (value.type === "video") {
+    return isRecord(value.props);
+  }
+
+  if (value.type === "form") {
     return isRecord(value.props);
   }
 

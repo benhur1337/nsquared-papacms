@@ -12,8 +12,7 @@ import {
   Blocks,
   Box,
   Braces,
-  Check,
-  CircleDot,
+  ClipboardList,
   Columns2,
   GripVertical,
   Heading as HeadingIcon,
@@ -27,12 +26,22 @@ import {
   Save,
   SlidersHorizontal,
   Trash2,
-  TriangleAlert,
   Video as VideoIcon,
   type LucideIcon,
 } from "lucide-react";
 import { savePageContent } from "@/lib/actions";
-import { EditablePageRenderer } from "@/components/editable-page-renderer";
+import { EditablePageRenderer, type FormSummary } from "@/components/editable-page-renderer";
+import {
+  CheckboxInput,
+  ColorInput,
+  InspectorSection,
+  RemInput,
+  SaveStatusBadge,
+  SectionHeading,
+  SelectInput,
+  TextInput,
+  type SaveStatus,
+} from "@/components/editor-ui";
 import { UploadInput } from "@/components/upload-input";
 import {
   type ContainerNode,
@@ -47,7 +56,7 @@ import {
 } from "@/src/page-document";
 
 type PaletteBlock = {
-  type: "container" | "row" | "column" | "heading" | "paragraph" | "image" | "video" | "button";
+  type: "container" | "row" | "column" | "heading" | "paragraph" | "image" | "video" | "button" | "form";
   label: string;
   icon: LucideIcon;
 };
@@ -61,6 +70,7 @@ const paletteBlocks: PaletteBlock[] = [
   { type: "image", label: "Image", icon: ImageIcon },
   { type: "video", label: "Video", icon: VideoIcon },
   { type: "button", label: "Button", icon: MousePointerClick },
+  { type: "form", label: "Form", icon: ClipboardList },
 ];
 
 const nodeIcons: Record<PageNode["type"], LucideIcon> = {
@@ -73,6 +83,7 @@ const nodeIcons: Record<PageNode["type"], LucideIcon> = {
   image: ImageIcon,
   video: VideoIcon,
   button: MousePointerClick,
+  form: ClipboardList,
 };
 
 const alignItemsOptions: { label: string; value: FlexAlignItems }[] = [
@@ -103,14 +114,16 @@ const objectFitOptions: { label: string; value: ObjectFit }[] = [
 ];
 
 export function AdminEditor({
+  forms,
   initialDocument,
   slug,
 }: {
+  forms: FormSummary[];
   initialDocument: PageDocument;
   slug: string;
 }) {
   const [document, setDocument] = useState(() => normalizePageDocument(initialDocument));
-  const [saveStatus, setSaveStatus] = useState<"saved" | "saving" | "unsaved" | "error">("saved");
+  const [saveStatus, setSaveStatus] = useState<SaveStatus>("saved");
   const [selectedId, setSelectedId] = useState(document.root.id);
   const [isPending, startTransition] = useTransition();
   const didMountRef = useRef(false);
@@ -462,6 +475,7 @@ export function AdminEditor({
 
         <Canvas
           document={document}
+          forms={forms}
           selectedId={selectedId}
           setSelectedId={setSelectedId}
           updateNodeText={updateNodeText}
@@ -620,6 +634,25 @@ export function AdminEditor({
                   <BorderControls node={selectedNode} updateSelectedProps={updateSelectedProps} />
                 </InspectorSection>
               </div>
+            ) : selectedNode.type === "form" ? (
+              <div className="divide-y divide-zinc-100">
+                <InspectorSection title="Form">
+                  <SelectInput
+                    label="Form"
+                    onChange={(value) => updateSelectedProps({ formId: value ? Number(value) : null })}
+                    options={[
+                      { label: "— Select a form —", value: "" },
+                      ...forms.map((form) => ({ label: form.name, value: String(form.id) })),
+                    ]}
+                    value={selectedNode.props.formId ? String(selectedNode.props.formId) : ""}
+                  />
+                  {forms.length === 0 ? (
+                    <p className="text-xs text-zinc-500">
+                      No forms yet. Create one from the dashboard&apos;s Forms section.
+                    </p>
+                  ) : null}
+                </InspectorSection>
+              </div>
             ) : null}
 
             <div className="mt-2 space-y-2.5 border-t border-zinc-100 pt-5">
@@ -632,77 +665,6 @@ export function AdminEditor({
         </aside>
       </main>
     </DragDropProvider>
-  );
-}
-
-function SectionHeading({ icon: Icon, title }: { icon: LucideIcon; title: string }) {
-  return (
-    <h2 className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
-      <Icon className="h-3.5 w-3.5" />
-      {title}
-    </h2>
-  );
-}
-
-function InspectorSection({
-  children,
-  title,
-}: {
-  children: ReactNode;
-  title: string;
-}) {
-  return (
-    <div className="space-y-3 py-5 first:pt-0 last:pb-0">
-      <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
-        {title}
-      </p>
-      <div className="space-y-4">{children}</div>
-    </div>
-  );
-}
-
-const saveStatusMeta = {
-  saved: {
-    icon: Check,
-    label: "Saved",
-    className: "bg-emerald-50 text-emerald-600",
-  },
-  saving: {
-    icon: LoaderCircle,
-    label: "Saving",
-    className: "bg-zinc-100 text-zinc-500",
-  },
-  unsaved: {
-    icon: CircleDot,
-    label: "Unsaved",
-    className: "bg-amber-50 text-amber-600",
-  },
-  error: {
-    icon: TriangleAlert,
-    label: "Save failed",
-    className: "bg-red-50 text-red-600",
-  },
-} as const;
-
-function SaveStatusBadge({
-  isPending,
-  saveStatus,
-}: {
-  isPending: boolean;
-  saveStatus: "saved" | "saving" | "unsaved" | "error";
-}) {
-  const status = saveStatus === "saved" && isPending ? "saving" : saveStatus;
-  const meta = saveStatusMeta[status];
-  const Icon = meta.icon;
-  const isSpinning = status === "saving";
-
-  return (
-    <span
-      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium ${meta.className}`}
-    >
-      <Icon className={`h-3 w-3 ${isSpinning ? "animate-spin" : ""}`} />
-      {meta.label}
-    </span>
   );
 }
 
@@ -739,11 +701,13 @@ function PaletteItem({
 
 function Canvas({
   document,
+  forms,
   selectedId,
   setSelectedId,
   updateNodeText,
 }: {
   document: PageDocument;
+  forms: FormSummary[];
   selectedId: string;
   setSelectedId: (id: string) => void;
   updateNodeText: (id: string, text: string) => void;
@@ -782,6 +746,7 @@ function Canvas({
             <EditableFrame isSelected={selectedId === document.root.id}>
               <EditablePageRenderer
                 document={document}
+                forms={forms}
                 onTextChange={(id, text) => {
                   setSelectedId(id);
                   updateNodeText(id, text);
@@ -933,136 +898,6 @@ function OutlineInsertionIndicator() {
   );
 }
 
-function TextInput({
-  label,
-  onChange,
-  value,
-}: {
-  label: string;
-  onChange: (value: string) => void;
-  value: string;
-}) {
-  return (
-    <label className="block text-sm">
-      <span className="mb-1.5 block font-medium text-zinc-600">{label}</span>
-      <input
-        className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm outline-none transition-colors focus:border-zinc-950 focus:ring-2 focus:ring-zinc-950/10"
-        onChange={(event) => onChange(event.target.value)}
-        value={value}
-      />
-    </label>
-  );
-}
-
-function RemInput({
-  label,
-  onChange,
-  value,
-}: {
-  label: string;
-  onChange: (value: string) => void;
-  value: string;
-}) {
-  const numericValue = value.endsWith("rem") ? value.slice(0, -3) : value;
-
-  return (
-    <label className="block text-sm">
-      <span className="mb-1.5 block font-medium text-zinc-600">{label}</span>
-      <div className="relative">
-        <input
-          className="w-full rounded-lg border border-zinc-300 py-2 pl-3 pr-10 text-sm outline-none transition-colors focus:border-zinc-950 focus:ring-2 focus:ring-zinc-950/10"
-          onChange={(event) => onChange(`${event.target.value}rem`)}
-          type="number"
-          value={numericValue}
-        />
-        <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-zinc-400">
-          rem
-        </span>
-      </div>
-    </label>
-  );
-}
-
-function ColorInput({
-  label,
-  onChange,
-  value,
-}: {
-  label: string;
-  onChange: (value: string) => void;
-  value: string;
-}) {
-  return (
-    <label className="block text-sm">
-      <span className="mb-1.5 block font-medium text-zinc-600">{label}</span>
-      <div className="flex gap-2">
-        <input
-          className="h-9 w-11 shrink-0 cursor-pointer rounded-lg border border-zinc-300 bg-white p-1"
-          onChange={(event) => onChange(event.target.value)}
-          type="color"
-          value={value}
-        />
-        <input
-          className="min-w-0 flex-1 rounded-lg border border-zinc-300 px-3 py-2 font-mono text-sm outline-none transition-colors focus:border-zinc-950 focus:ring-2 focus:ring-zinc-950/10"
-          onChange={(event) => onChange(event.target.value)}
-          value={value}
-        />
-      </div>
-    </label>
-  );
-}
-
-function SelectInput<T extends string>({
-  label,
-  onChange,
-  options,
-  value,
-}: {
-  label: string;
-  onChange: (value: T) => void;
-  options: { label: string; value: T }[];
-  value: T;
-}) {
-  return (
-    <label className="block text-sm">
-      <span className="mb-1.5 block font-medium text-zinc-600">{label}</span>
-      <select
-        className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm outline-none transition-colors focus:border-zinc-950 focus:ring-2 focus:ring-zinc-950/10"
-        onChange={(event) => onChange(event.target.value as T)}
-        value={value}
-      >
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-}
-
-function CheckboxInput({
-  label,
-  onChange,
-  value,
-}: {
-  label: string;
-  onChange: (value: boolean) => void;
-  value: boolean;
-}) {
-  return (
-    <label className="flex items-center gap-2 rounded-lg border border-zinc-200 px-3 py-2 text-sm text-zinc-700 transition-colors has-[:checked]:border-zinc-950/20 has-[:checked]:bg-zinc-50">
-      <input
-        checked={value}
-        className="h-3.5 w-3.5 accent-zinc-950"
-        onChange={(event) => onChange(event.target.checked)}
-        type="checkbox"
-      />
-      {label}
-    </label>
-  );
-}
-
 function TypographyControls({
   node,
   updateSelectedProps,
@@ -1105,7 +940,7 @@ function BorderControls({
   node,
   updateSelectedProps,
 }: {
-  node: PageNode;
+  node: Exclude<PageNode, { type: "form" }>;
   updateSelectedProps: (patch: Record<string, unknown>) => void;
 }) {
   return (
@@ -1226,6 +1061,16 @@ function createNode(type: PaletteBlock["type"]): PageNode {
         borderWidth: "0rem",
         borderColor: "#000000",
         borderRadius: "0rem",
+      },
+    };
+  }
+
+  if (type === "form") {
+    return {
+      id,
+      type,
+      props: {
+        formId: null,
       },
     };
   }
@@ -1542,6 +1387,10 @@ function getOutlineLabel(node: PageNode): string {
     return node.props.name || "Main";
   }
 
+  if (node.type === "form") {
+    return "Form";
+  }
+
   return node.props.name;
 }
 
@@ -1553,7 +1402,8 @@ function isPaletteBlockType(value: unknown): value is PaletteBlock["type"] {
     value === "paragraph" ||
     value === "image" ||
     value === "video" ||
-    value === "button";
+    value === "button" ||
+    value === "form";
 }
 
 function isContainerNode(node: PageNode): node is ContainerNode {

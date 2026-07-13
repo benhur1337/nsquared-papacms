@@ -152,6 +152,19 @@ Renders as a styled `<a>`. Defaults: `href "#"`, `fontSize "1rem"`,
 `fontWeight "600"`, `color "#ffffff"`, `backgroundColor "#111111"`,
 `hoverColor "#ffffff"`, `hoverBackgroundColor "#333333"`.
 
+### `form`
+
+```ts
+props: {
+  formId: number | null; // id of a row in the `forms` table
+}
+```
+
+No children, no style props. Renders the referenced form (fields + submit
+button) on the published page; in the editor canvas it shows as a placeholder
+card. `formId: null` (or a dangling id) renders nothing publicly. Create the
+form first (see [Forms](#forms)) and reference its id here.
+
 ### Important gotchas
 
 - **Failures are silent.** If `root` doesn't structurally match `SectionNode`
@@ -272,6 +285,41 @@ const aboutPage: PageDocument = {
 };
 ```
 
+## Forms
+
+Forms live in their own `forms` table (id, name, content jsonb, timestamps)
+as a `FormDocument` (types in `src/form-document.ts`):
+
+```ts
+type FormDocument = {
+  version: 1;
+  fields: FormField[];
+  settings: { submitLabel: string; successMessage: string };
+};
+
+type FormField = {
+  id: string; // convention: `field-${crypto.randomUUID()}`
+  type: "text" | "email" | "textarea" | "select" | "checkbox";
+  props: {
+    label: string;
+    placeholder: string; // ignored for checkbox
+    required: boolean;
+    options: string[];   // select only; [] otherwise
+  };
+};
+```
+
+Seed forms the same way as pages — insert into `formsTable` with
+`normalizeFormDocument()` from `@/src/form-document`, then reference the row's
+id from a page's `form` node. A human can edit the form later at
+`/admin/form-builder?id=<id>` (linked from the dashboard's Forms section,
+which also has a "+ New Form" dialog).
+
+Visitor submissions are validated server-side (`submitForm` in
+`lib/form-actions.ts` — required fields, email format) and stored in the
+`form_submissions` table keyed by field label. Submitting requires no auth;
+creating/saving forms does.
+
 ## Seeding the database
 
 Write a one-off script under `scripts/` and run it with `tsx` from the
@@ -371,9 +419,13 @@ to seed. You only hit the login when a human opens `/admin` in a browser.
 | File | Purpose |
 |---|---|
 | `src/page-document.ts` | `PageDocument`/`PageNode` types, defaults, `normalizePageDocument` |
-| `src/db/schema.ts` | `pagesTable` (id, title, slug, content jsonb, timestamps) |
+| `src/form-document.ts` | `FormDocument`/`FormField` types, `normalizeFormDocument` |
+| `src/db/schema.ts` | `pagesTable`, `formsTable`, `formSubmissionsTable` |
 | `src/index.ts` | Drizzle `db` client (Neon Postgres) |
 | `lib/actions.ts` | Server actions: `getPageContent`, `savePageContent`, `getAllPages`, `createPage` |
+| `lib/form-actions.ts` | Server actions: `getAllForms`, `getFormById`, `createForm`, `saveForm`, `submitForm` |
+| `components/form-builder.tsx` | Visual form builder (`/admin/form-builder?id=`) |
+| `components/cms-form.tsx` | Public form renderer + submission handling |
 | `lib/slug.ts` | `normalizeSlug()` |
 | `components/page-renderer.tsx` | Read-only renderer used by public routes |
 | `components/admin-editor.tsx` | Visual drag-and-drop editor (`/admin/editor`) |

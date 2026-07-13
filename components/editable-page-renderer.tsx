@@ -1,6 +1,7 @@
 "use client";
 
 import { useDroppable } from "@dnd-kit/react";
+import { ClipboardList } from "lucide-react";
 import { EditableText } from "@/components/editable-text";
 import Image from "next/image";
 import {
@@ -16,14 +17,21 @@ import {
 } from "@/components/page-renderer-shared";
 import type { ContainerNode, PageDocument, PageNode } from "@/src/page-document";
 
+export type FormSummary = {
+  id: number;
+  name: string;
+};
+
 export function EditablePageRenderer({
   document,
+  forms = [],
   onSelect,
   onTextChange,
   selectedId,
   surface = "preview",
 }: {
   document: PageDocument;
+  forms?: FormSummary[];
   onSelect?: (id: string) => void;
   onTextChange?: (id: string, text: string) => void;
   selectedId?: string;
@@ -32,6 +40,7 @@ export function EditablePageRenderer({
   return (
     <RenderNode
       depth={0}
+      forms={forms}
       node={document.root}
       onSelect={onSelect}
       onTextChange={onTextChange}
@@ -43,6 +52,7 @@ export function EditablePageRenderer({
 
 function RenderNode({
   depth,
+  forms,
   node,
   onSelect,
   onTextChange,
@@ -50,6 +60,7 @@ function RenderNode({
   surface,
 }: {
   depth: number;
+  forms: FormSummary[];
   node: PageNode;
   onSelect?: (id: string) => void;
   onTextChange?: (id: string, text: string) => void;
@@ -111,6 +122,31 @@ function RenderNode({
     );
   }
 
+  if (node.type === "form") {
+    const form = node.props.formId
+      ? forms.find((candidate) => candidate.id === node.props.formId)
+      : null;
+
+    return (
+      <div
+        className={`${selectedClass} flex cursor-pointer items-center gap-3 rounded-lg border border-dashed border-zinc-300 bg-zinc-50 px-4 py-5`}
+        onClick={handleSelect}
+      >
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-zinc-200 text-zinc-500">
+          <ClipboardList className="h-4.5 w-4.5" />
+        </span>
+        <span className="min-w-0">
+          <span className="block truncate text-sm font-medium text-zinc-700">
+            {form ? form.name : "Form"}
+          </span>
+          <span className="block text-xs text-zinc-500">
+            {form ? "Rendered on the published page" : "Select a form in the inspector"}
+          </span>
+        </span>
+      </div>
+    );
+  }
+
   if (node.type === "button") {
     return (
       <a
@@ -139,6 +175,7 @@ function RenderNode({
         {node.children.map((child) => (
           <RenderNode
             depth={depth + 1}
+            forms={forms}
             key={child.id}
             node={child}
             onSelect={onSelect}
@@ -163,6 +200,7 @@ function RenderNode({
         {node.children.map((child) => (
           <RenderNode
             depth={depth + 1}
+            forms={forms}
             key={child.id}
             node={child}
             onSelect={onSelect}
@@ -186,6 +224,7 @@ function RenderNode({
       {node.children.map((child) => (
         <RenderNode
           depth={depth + 1}
+          forms={forms}
           key={child.id}
           node={child}
           onSelect={onSelect}

@@ -2,7 +2,13 @@ import { redirect } from "next/navigation";
 import { getPageContent } from "@/lib/actions";
 import { getAllForms } from "@/lib/form-actions";
 import { verifySession } from "@/lib/session";
-import { welcomePageDocument } from "@/src/page-document";
+import { welcomePageDocument, type PageDocument } from "@/src/page-document";
+import {
+  defaultFooterDocument,
+  defaultNavbarDocument,
+  FOOTER_SLUG,
+  NAVBAR_SLUG,
+} from "@/src/site-chrome";
 import { AdminEditor } from "@/components/admin-editor";
 
 export default async function EditorPage({
@@ -23,8 +29,20 @@ export default async function EditorPage({
   return (
     <AdminEditor
       forms={forms.map((form) => ({ id: form.id, name: form.name }))}
-      initialDocument={page?.content ?? welcomePageDocument}
+      initialDocument={page?.content ?? fallbackDocument(slug)}
       slug={slug}
     />
   );
+}
+
+function fallbackDocument(slug: string): PageDocument {
+  if (slug === NAVBAR_SLUG) {
+    return defaultNavbarDocument;
+  }
+
+  if (slug === FOOTER_SLUG) {
+    return defaultFooterDocument;
+  }
+
+  return welcomePageDocument;
 }

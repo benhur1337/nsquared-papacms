@@ -1,8 +1,9 @@
 "use server"
 
-import { desc, eq } from "drizzle-orm";
+import { desc, eq, inArray, notInArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { normalizePageDocument, welcomePageDocument, type PageDocument } from "@/src/page-document";
+import { FOOTER_SLUG, NAVBAR_SLUG } from "@/src/site-chrome";
 import { normalizeSlug } from "@/lib/slug";
 import { verifySession } from "@/lib/session";
 import { pagesTable } from "@/src/db/schema";
@@ -47,13 +48,25 @@ export async function savePageContent(slug: string, content: PageDocument) {
       .where(eq(pagesTable.id, page.id));
   } else {
     await db.insert(pagesTable).values({
-      title: slug === "/" ? "Home" : slug,
+      title: slug === "/"
+        ? "Home"
+        : slug === NAVBAR_SLUG
+          ? "Navigation bar"
+          : slug === FOOTER_SLUG
+            ? "Footer"
+            : slug,
       slug,
       content: normalizedContent,
     });
   }
 
-  revalidatePath(slug);
+  if (slug === NAVBAR_SLUG || slug === FOOTER_SLUG) {
+    // Navbar/footer render in the root layout, so every public page changes
+    revalidatePath("/", "layout");
+  } else {
+    revalidatePath(slug);
+  }
+
   revalidatePath("/admin/dashboard");
 }
 
@@ -66,7 +79,23 @@ export async function getAllPages() {
       updatedAt: pagesTable.updatedAt,
     })
     .from(pagesTable)
+    .where(notInArray(pagesTable.slug, [NAVBAR_SLUG, FOOTER_SLUG]))
     .orderBy(desc(pagesTable.updatedAt));
+}
+
+export async function getChromePages() {
+  const rows = await db
+    .select({
+      slug: pagesTable.slug,
+      updatedAt: pagesTable.updatedAt,
+    })
+    .from(pagesTable)
+    .where(inArray(pagesTable.slug, [NAVBAR_SLUG, FOOTER_SLUG]));
+
+  return {
+    navbar: rows.find((row) => row.slug === NAVBAR_SLUG) ?? null,
+    footer: rows.find((row) => row.slug === FOOTER_SLUG) ?? null,
+  };
 }
 
 export async function createPage(

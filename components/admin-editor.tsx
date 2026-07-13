@@ -954,6 +954,35 @@ function TextInput({
   );
 }
 
+function RemInput({
+  label,
+  onChange,
+  value,
+}: {
+  label: string;
+  onChange: (value: string) => void;
+  value: string;
+}) {
+  const numericValue = value.endsWith("rem") ? value.slice(0, -3) : value;
+
+  return (
+    <label className="block text-sm">
+      <span className="mb-1.5 block font-medium text-zinc-600">{label}</span>
+      <div className="relative">
+        <input
+          className="w-full rounded-lg border border-zinc-300 py-2 pl-3 pr-10 text-sm outline-none transition-colors focus:border-zinc-950 focus:ring-2 focus:ring-zinc-950/10"
+          onChange={(event) => onChange(`${event.target.value}rem`)}
+          type="number"
+          value={numericValue}
+        />
+        <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-zinc-400">
+          rem
+        </span>
+      </div>
+    </label>
+  );
+}
+
 function ColorInput({
   label,
   onChange,
@@ -1043,7 +1072,7 @@ function TypographyControls({
 }) {
   return (
     <>
-      <TextInput label="Font size" onChange={(fontSize) => updateSelectedProps({ fontSize })} value={node.props.fontSize} />
+      <RemInput label="Font size" onChange={(fontSize) => updateSelectedProps({ fontSize })} value={node.props.fontSize} />
       <TextInput label="Font weight" onChange={(fontWeight) => updateSelectedProps({ fontWeight })} value={node.props.fontWeight} />
       <SelectInput
         label="Text align"
@@ -1065,9 +1094,9 @@ function SpacingControls({
 }) {
   return (
     <>
-      <TextInput label="Gap" onChange={(gap) => updateSelectedProps({ gap })} value={node.props.gap} />
-      <TextInput label="Padding" onChange={(padding) => updateSelectedProps({ padding })} value={node.props.padding} />
-      <TextInput label="Margin" onChange={(margin) => updateSelectedProps({ margin })} value={node.props.margin} />
+      <RemInput label="Gap" onChange={(gap) => updateSelectedProps({ gap })} value={node.props.gap} />
+      <RemInput label="Padding" onChange={(padding) => updateSelectedProps({ padding })} value={node.props.padding} />
+      <RemInput label="Margin" onChange={(margin) => updateSelectedProps({ margin })} value={node.props.margin} />
     </>
   );
 }
@@ -1081,9 +1110,9 @@ function BorderControls({
 }) {
   return (
     <>
-      <TextInput label="Border width" onChange={(borderWidth) => updateSelectedProps({ borderWidth })} value={node.props.borderWidth} />
+      <RemInput label="Border width" onChange={(borderWidth) => updateSelectedProps({ borderWidth })} value={node.props.borderWidth} />
       <ColorInput label="Border color" onChange={(borderColor) => updateSelectedProps({ borderColor })} value={node.props.borderColor} />
-      <TextInput label="Border radius" onChange={(borderRadius) => updateSelectedProps({ borderRadius })} value={node.props.borderRadius} />
+      <RemInput label="Border radius" onChange={(borderRadius) => updateSelectedProps({ borderRadius })} value={node.props.borderRadius} />
     </>
   );
 }

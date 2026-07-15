@@ -35,6 +35,7 @@ import {
   CheckboxInput,
   ColorInput,
   InspectorSection,
+  NumberInput,
   RemInput,
   SaveStatusBadge,
   SectionHeading,
@@ -562,15 +563,17 @@ export function AdminEditor({
                   <TextInput label="Alt text" onChange={(alt) => updateSelectedProps({ alt })} value={selectedNode.props.alt} />
                 </InspectorSection>
                 <InspectorSection title="Size">
-                  <TextInput
+                  <NumberInput
+                    key={`${selectedNode.id}-width`}
                     label="Width"
-                    onChange={(width) => updateSelectedProps({ width: Number(width) || 1 })}
-                    value={String(selectedNode.props.width)}
+                    onChange={(width) => updateSelectedProps({ width })}
+                    value={selectedNode.props.width}
                   />
-                  <TextInput
+                  <NumberInput
+                    key={`${selectedNode.id}-height`}
                     label="Height"
-                    onChange={(height) => updateSelectedProps({ height: Number(height) || 1 })}
-                    value={String(selectedNode.props.height)}
+                    onChange={(height) => updateSelectedProps({ height })}
+                    value={selectedNode.props.height}
                   />
                   <SelectInput
                     label="Object fit"

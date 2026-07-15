@@ -5,4 +5,20 @@
   background-color: var(--cms-button-hover-background);
 }
 
+/* CMS rows stack into a single column on phones. */
+@media (max-width: 767px) {
+  .cms-row {
+    flex-direction: column;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
 @source inline("h-screen w-screen flex flex-col items-center justify-center text-3xl font-bold");

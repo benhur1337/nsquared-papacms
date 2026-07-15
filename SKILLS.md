@@ -76,6 +76,11 @@ and `SpacingProps` (`padding, margin, gap`) — all CSS length **strings**
 (e.g. `"1rem"`, `"100%"`, `"auto"`), except colors which are 6-digit hex
 strings (`"#111111"`).
 
+`row` also gets a `.cms-row` class (defined in `app/globals.css`) that
+switches it to `flex-direction: column` below 768px, so a row of children
+you laid out side by side automatically stacks on mobile — no extra props
+or a separate mobile layout needed.
+
 - `alignItems`: `"start" | "center" | "end" | "stretch"`
 - `justifyContent`: `"start" | "center" | "end" | "between" | "around"`
 - Defaults if a field is odd/missing (silently applied by `normalizePageDocument`):
@@ -115,6 +120,11 @@ props: {
 ```
 
 Defaults: `src "/next.svg"`, `alt ""`, `width 640`, `height 360`, `objectFit "cover"`.
+
+`width`/`height` are rendered as literal pixel dimensions on the published
+page (not just an aspect-ratio hint for `next/image`) — the values you pick
+directly set how large the image displays. Pick real intended display sizes,
+not just the source image's native dimensions.
 
 ### `video`
 

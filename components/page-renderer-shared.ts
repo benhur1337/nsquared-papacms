@@ -19,7 +19,7 @@ export const headingClass = "text-2xl font-semibold";
 export const containerClasses = {
   section: "flex w-full flex-col",
   container: "flex w-full flex-col",
-  row: "flex w-full flex-row",
+  row: "flex w-full flex-row cms-row",
   column: "flex w-full flex-col",
 };
 
@@ -92,6 +92,8 @@ export function getTypographyStyle(
 export function getImageStyle(node: ImageNode): CSSProperties {
   return {
     ...getBorderStyle(node),
+    width: node.props.width,
+    height: node.props.height,
     objectFit: node.props.objectFit,
   };
 }

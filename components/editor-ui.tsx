@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   Check,
   CircleDot,
@@ -98,6 +98,45 @@ export function TextInput({
         className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm outline-none transition-colors focus:border-zinc-950 focus:ring-2 focus:ring-zinc-950/10"
         onChange={(event) => onChange(event.target.value)}
         value={value}
+      />
+    </label>
+  );
+}
+
+export function NumberInput({
+  label,
+  onChange,
+  value,
+}: {
+  label: string;
+  onChange: (value: number) => void;
+  value: number;
+}) {
+  // Local draft text so the field can be freely cleared/edited — pushing
+  // `Number(draft) || fallback` on every keystroke fights backspace, since
+  // an empty string always re-commits a non-empty fallback digit.
+  const [draft, setDraft] = useState(String(value));
+
+  useEffect(() => {
+    setDraft(String(value));
+  }, [value]);
+
+  return (
+    <label className="block text-sm">
+      <span className="mb-1.5 block font-medium text-zinc-600">{label}</span>
+      <input
+        className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm outline-none transition-colors focus:border-zinc-950 focus:ring-2 focus:ring-zinc-950/10"
+        inputMode="numeric"
+        onBlur={() => setDraft(String(value))}
+        onChange={(event) => {
+          const next = event.target.value;
+          setDraft(next);
+          const parsed = Number(next);
+          if (next.trim() !== "" && Number.isFinite(parsed) && parsed > 0) {
+            onChange(parsed);
+          }
+        }}
+        value={draft}
       />
     </label>
   );

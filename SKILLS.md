@@ -295,6 +295,46 @@ const aboutPage: PageDocument = {
 };
 ```
 
+## Navigation bar & footer (site chrome)
+
+The navbar and footer use the **same `PageDocument` paradigm as pages**: they
+are rows in the `pages` table under two reserved slugs (constants in
+`src/site-chrome.ts`):
+
+| Slug | Rendered as | Component |
+|---|---|---|
+| `/__navbar` (`NAVBAR_SLUG`) | sticky `<header>` at the top of every public page | `components/site-navbar.tsx` |
+| `/__footer` (`FOOTER_SLUG`) | `<footer>` at the bottom of every public page | `components/site-footer.tsx` |
+
+`app/layout.tsx` renders `<SiteNavbar />` above and `<SiteFooter />` below
+`{children}` on every non-`/admin` route (it checks the `x-pathname` header).
+Both components load their document with `getPageContent(<slug>)` and render
+it through the shared `PageRenderer` — if no row exists for the slug, they
+render nothing, so chrome is strictly opt-in.
+
+**When creating a website, seed the navbar/footer as part of the process** —
+seed them exactly like pages (upsert on the reserved slug; see
+[Seeding the database](#seeding-the-database)). Sensible starting documents
+(`defaultNavbarDocument` / `defaultFooterDocument` in `src/site-chrome.ts`)
+can be imported and customized instead of writing one from scratch. A typical
+navbar document is a root `section` containing a `row`
+(`justifyContent: "between"`, `alignItems: "center"`) with a `heading` brand
+on the left and a `row` of `button` links on the right; use white/transparent
+`backgroundColor` on buttons for a link-like look.
+
+Behavior notes:
+
+- The navbar **sticks to the top by default** (`sticky top-0 z-50`, white
+  background, bottom border) — this styling lives in `site-navbar.tsx`, not
+  in the document.
+- Reserved slugs never appear in the dashboard's Pages list (`getAllPages`
+  filters them) and are not meant to be routed publicly. Humans edit them
+  from the dashboard's **Layout** section, which opens the same visual editor
+  (`/admin/editor?slug=/__navbar`); on first open the editor starts from the
+  default navbar/footer document instead of the welcome page.
+- Saving a chrome slug revalidates the whole layout, so changes appear on
+  every public page immediately.
+
 ## Forms
 
 Forms live in their own `forms` table (id, name, content jsonb, timestamps)
@@ -430,6 +470,9 @@ to seed. You only hit the login when a human opens `/admin` in a browser.
 |---|---|
 | `src/page-document.ts` | `PageDocument`/`PageNode` types, defaults, `normalizePageDocument` |
 | `src/form-document.ts` | `FormDocument`/`FormField` types, `normalizeFormDocument` |
+| `src/site-chrome.ts` | Reserved navbar/footer slugs + default chrome documents |
+| `components/site-navbar.tsx` | Sticky navbar rendered in `app/layout.tsx` on public pages |
+| `components/site-footer.tsx` | Footer rendered in `app/layout.tsx` on public pages |
 | `src/db/schema.ts` | `pagesTable`, `formsTable`, `formSubmissionsTable` |
 | `src/index.ts` | Drizzle `db` client (Neon Postgres) |
 | `lib/actions.ts` | Server actions: `getPageContent`, `savePageContent`, `getAllPages`, `createPage` |

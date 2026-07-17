@@ -112,8 +112,8 @@ paragraph `fontSize "1rem"`/`fontWeight "400"`, both `textAlign "left"`,
 props: {
   src: string;
   alt: string;
-  width: number;   // pixels, NOT a string — unlike every other size field
-  height: number;  // pixels
+  width: number | `${number}%`;   // pixels, or a percentage of the container
+  height: number | `${number}%`;
   objectFit: "contain" | "cover" | "fill";
   borderWidth, borderColor, borderRadius;
 }
@@ -121,10 +121,14 @@ props: {
 
 Defaults: `src "/next.svg"`, `alt ""`, `width 640`, `height 360`, `objectFit "cover"`.
 
-`width`/`height` are rendered as literal pixel dimensions on the published
-page (not just an aspect-ratio hint for `next/image`) — the values you pick
-directly set how large the image displays. Pick real intended display sizes,
-not just the source image's native dimensions.
+`width`/`height` set the image's actual display size on the published page
+(not just an aspect-ratio hint for `next/image`) — pick real intended display
+sizes, not just the source image's native dimensions. When both are plain
+pixel numbers, the rendered image never exceeds its container width either:
+it scales down proportionally (aspect ratio preserved) on narrow screens or
+tight layouts rather than overflowing. For a size that's intentionally
+relative to its container (e.g. an image that should always fill half a
+row), use a percentage string instead, e.g. `width: "50%"`.
 
 ### `video`
 
@@ -143,6 +147,33 @@ props: {
 
 Defaults: `src ""`, `width "40rem"`, `height "22.5rem"`, `controls true`,
 `autoplay/loop/muted false`.
+
+### `gallery`
+
+A carousel of images. No children — the slides are a flat `images` array on
+the node itself, not sub-nodes.
+
+```ts
+props: {
+  images: { id: string; src: string; alt: string }[];
+  width: string;    // CSS length string, e.g. "100%"
+  height: string;   // CSS length string, e.g. "24rem"
+  objectFit: "contain" | "cover" | "fill";
+  autoplay: boolean;
+  interval: number; // seconds between auto-advances when autoplay is true
+  showArrows: boolean;
+  showDots: boolean;
+  borderWidth, borderColor, borderRadius; // BorderProps
+}
+```
+
+Defaults: `images []`, `width "100%"`, `height "24rem"`, `objectFit "cover"`,
+`autoplay false`, `interval 5`, `showArrows true`, `showDots true`. Each
+image's `id` convention is `` `gallery-image-${crypto.randomUUID()}` ``. An
+empty `images` array renders a "No images yet" placeholder rather than
+nothing. In the editor, the inspector's Images section lets a human upload
+multiple files at once, pick from previously uploaded images, edit each
+slide's alt text, reorder slides with up/down buttons, and remove slides.
 
 ### `button`
 
@@ -295,45 +326,60 @@ const aboutPage: PageDocument = {
 };
 ```
 
-## Navigation bar & footer (site chrome)
+## Navigation bar & footer (site chrome) — agent-managed only
 
-The navbar and footer use the **same `PageDocument` paradigm as pages**: they
-are rows in the `pages` table under two reserved slugs (constants in
-`src/site-chrome.ts`):
+**The navigation bar and footer cannot be edited from the admin dashboard.**
+There is no Layout section in the admin panel, and the visual editor is not
+the path for site chrome. The only chrome-related control a human has is the
+dashboard's **Branding** section, which uploads a logo image shown in the
+navigation bar (`settings.brandLogoUrl`) — nothing else about the navbar or
+footer is admin-editable.
 
-| Slug | Rendered as | Component |
+Therefore the navbar and footer **must be described to the agent during the
+development process**: when building or restyling a site, get the nav links
+and footer content from the user (or infer them from the site brief) and
+apply them yourself as described below. If a user asks how to change the
+navbar or footer, tell them to describe the change to the agent — besides
+the logo upload, there is no direct way to edit them from the admin page.
+
+Chrome content lives in the `pages` table under two reserved slugs
+(constants in `src/site-chrome.ts`), loaded by `app/(site)/layout.tsx` and
+rendered around every public page. The two documents are consumed
+**differently**:
+
+| Slug | How the live site uses it | Component |
 |---|---|---|
-| `/__navbar` (`NAVBAR_SLUG`) | sticky `<header>` at the top of every public page | `components/site-navbar.tsx` |
-| `/__footer` (`FOOTER_SLUG`) | `<footer>` at the bottom of every public page | `components/site-footer.tsx` |
+| `/__navbar` (`NAVBAR_SLUG`) | **links only** — every `button` block (in document order) becomes one nav link (`text` → label, `href` → destination); all other blocks and all styling are ignored | `components/site-header.tsx` |
+| `/__footer` (`FOOTER_SLUG`) | **rendered verbatim** through `PageRenderer` inside the dark footer shell | `components/site-footer.tsx` |
 
-`app/layout.tsx` renders `<SiteNavbar />` above and `<SiteFooter />` below
-`{children}` on every non-`/admin` route (it checks the `x-pathname` header).
-Both components load their document with `getPageContent(<slug>)` and render
-it through the shared `PageRenderer` — if no row exists for the slug, they
-render nothing, so chrome is strictly opt-in.
+To change chrome, seed the documents via script exactly like pages (upsert
+on the reserved slug; see [Seeding the database](#seeding-the-database)).
+For changes a document can't express (the header's shell: sticky positioning,
+dark-mode colors, hamburger menu, wordmark; the footer's dark shell), edit
+the components directly.
 
-**When creating a website, seed the navbar/footer as part of the process** —
-seed them exactly like pages (upsert on the reserved slug; see
-[Seeding the database](#seeding-the-database)). Sensible starting documents
-(`defaultNavbarDocument` / `defaultFooterDocument` in `src/site-chrome.ts`)
-can be imported and customized instead of writing one from scratch. A typical
-navbar document is a root `section` containing a `row`
-(`justifyContent: "between"`, `alignItems: "center"`) with a `heading` brand
-on the left and a `row` of `button` links on the right; use white/transparent
-`backgroundColor` on buttons for a link-like look.
+The header keeps its own theme-aware shell (sticky, backdrop blur, dark-mode
+colors, active-link underline, mobile hamburger, theme toggle, and a wordmark
+from the `NEXT_PUBLIC_SITE_NAME` env var) — that's why it only extracts link
+data (`extractNavLinks` in `src/site-chrome.ts`) instead of rendering the
+document. If no `/__navbar` row exists the header falls back to a hardcoded
+link set; if the row exists but has no buttons, the nav renders empty (as
+authored). A typical navbar document is a root `section` containing a `row`
+with a `heading` brand stand-in and a `row` of `button` links.
+
+The footer document renders as-is, so author it against the shell's dark
+background (`#1a1815`): light text colors (`#ede9e2` headings, `#bdb6ab`
+body, `#8a837a` muted), and buttons with `backgroundColor: "#1a1815"` to read
+as plain links. A typical footer document is a root `section` with a `row` of
+`column`s (brand blurb + link lists) and a copyright `paragraph`.
 
 Behavior notes:
 
-- The navbar **sticks to the top by default** (`sticky top-0 z-50`, white
-  background, bottom border) — this styling lives in `site-navbar.tsx`, not
-  in the document.
 - Reserved slugs never appear in the dashboard's Pages list (`getAllPages`
-  filters them) and are not meant to be routed publicly. Humans edit them
-  from the dashboard's **Layout** section, which opens the same visual editor
-  (`/admin/editor?slug=/__navbar`); on first open the editor starts from the
-  default navbar/footer document instead of the welcome page.
-- Saving a chrome slug revalidates the whole layout, so changes appear on
-  every public page immediately.
+  filters them) and are not routed publicly.
+- Saving/seeding a chrome slug takes effect on every public page (the
+  `savePageContent` action revalidates the whole layout; direct DB seeds are
+  picked up on the next request in dev).
 
 ## Forms
 
@@ -418,14 +464,17 @@ plain `.insert()` so the script is safe to re-run while iterating on content
 
 ## Publishing a route (manual, human or agent on request)
 
-Seeding never creates route files. `app/page.tsx` (the only existing public
-route) reads the incoming pathname via a `x-pathname` header set by
-`proxy.ts` (Next.js 16 renamed Middleware to Proxy) and looks up
-`pages.slug === pathname`. To make another slug publicly reachable, copy this
-exact pattern into `app/<slug>/page.tsx`:
+Seeding never creates route files. Public routes live under the `app/(site)/`
+route group (which wraps them in the site chrome layout). Each route reads the
+incoming pathname via a `x-pathname` header set by `proxy.ts` (Next.js 16
+renamed Middleware to Proxy) and looks up `pages.slug === pathname`. There are
+two ways to make a slug publicly reachable:
+
+1. **A static route file per slug** — copy this exact pattern into
+   `app/(site)/<slug>/page.tsx`:
 
 ```tsx
-// app/about/page.tsx
+// app/(site)/about/page.tsx
 import { headers } from "next/headers";
 import { getPageContent } from "@/lib/actions";
 import { PageRenderer } from "@/components/page-renderer";
@@ -440,10 +489,72 @@ export default async function Page() {
 }
 ```
 
-This snippet is identical for every slug — `proxy.ts` already handles
+2. **A dynamic route segment for a whole family of slugs** — see
+   [Dynamic pages](#dynamic-pages) below. One `[param]` folder serves every
+   page whose slug sits under its parent path, no per-slug files needed.
+
+The static snippet is identical for every slug — `proxy.ts` already handles
 routing the right pathname to it. Only do this step if the user actually
 asks for the page to go live at a URL; otherwise leave it seeded-but-unrouted
 so a human can review it in `/admin/editor` first.
+
+## Dynamic pages
+
+Dynamic pages are ordinary `pages` rows with `isDynamic: true`. They use the
+same `PageDocument`, editor, and renderer as normal pages — the difference is
+**routing and slug lifecycle**:
+
+- They are served by a Next.js **Dynamic Segment**: a route folder wrapped in
+  square brackets, e.g. `app/(site)/portfolio/[project]/page.tsx`. Because
+  that one file matches *any* value in its segment (and looks the page up by
+  the `x-pathname` header, not the bracket param), every row whose slug is
+  `/portfolio/<anything>` goes live automatically — seeding a new dynamic
+  page under an existing `[param]` folder needs **no route file at all**.
+- Their slug is **editable after creation**, inline from the dashboard's
+  **Dynamic Pages** section (normal pages' slugs are fixed once created).
+  Renames take effect immediately since no route file names the slug.
+- `updatePageSlug` in `lib/actions.ts` enforces this: it rejects non-dynamic
+  pages, normalizes via `normalizeSlug`, and requires a **nested slug** (at
+  least two segments, e.g. `/portfolio/my-project`) so the slug can sit under
+  a `[param]` folder. `createPage(title, slug, { dynamic: true })` applies the
+  same nesting rule.
+
+The dashboard's Pages section lists only non-dynamic pages
+(`getAllPages` filters on the flag); dynamic ones appear in the Dynamic Pages
+section (`getDynamicPages`), each row with an inline slug input + save/cancel,
+and a "+ New Dynamic Page" dialog.
+
+**Seeding a dynamic page** is identical to a normal page plus the flag —
+include `isDynamic: true` in both the insert values and the conflict update:
+
+```ts
+await db
+  .insert(pagesTable)
+  .values({ title: "My Project", slug: "/portfolio/my-project", content, isDynamic: true })
+  .onConflictDoUpdate({
+    target: pagesTable.slug,
+    set: { title: "My Project", content, isDynamic: true, updatedAt: new Date() },
+  });
+```
+
+**Creating a new dynamic route segment** (only when a new *family* of pages is
+needed, e.g. `/blog/<post>`): add `app/(site)/blog/[post]/page.tsx` using the
+same headers-based pattern as `app/(site)/portfolio/[project]/page.tsx` (fetch
+by `x-pathname`, `notFound()` when no row matches). After that, any number of
+dynamic pages can be seeded under `/blog/…` with zero further route work.
+
+Gotchas:
+
+- A dynamic page's slug must sit **directly** under the dynamic segment's
+  parent: `[param]` matches exactly one segment, so `/portfolio/a/b` is *not*
+  served by `portfolio/[project]` (use a catch-all `[...param]` folder if you
+  ever need depth).
+- Seeding a dynamic page whose slug has no matching `[param]` folder leaves it
+  publicly unreachable (still editable at `/admin/editor?slug=…`), exactly
+  like an unrouted normal page.
+- The existing dynamic segment in this repo is
+  `app/(site)/portfolio/[project]/page.tsx`; all `/portfolio/<project>` pages
+  are dynamic pages.
 
 Public routes like this are **not** behind auth — only `/admin/*` requires a
 login. Seeded pages you don't route stay reachable to a signed-in human via
@@ -470,12 +581,15 @@ to seed. You only hit the login when a human opens `/admin` in a browser.
 |---|---|
 | `src/page-document.ts` | `PageDocument`/`PageNode` types, defaults, `normalizePageDocument` |
 | `src/form-document.ts` | `FormDocument`/`FormField` types, `normalizeFormDocument` |
-| `src/site-chrome.ts` | Reserved navbar/footer slugs + default chrome documents |
-| `components/site-navbar.tsx` | Sticky navbar rendered in `app/layout.tsx` on public pages |
-| `components/site-footer.tsx` | Footer rendered in `app/layout.tsx` on public pages |
-| `src/db/schema.ts` | `pagesTable`, `formsTable`, `formSubmissionsTable` |
+| `src/site-chrome.ts` | Reserved navbar/footer slugs, `extractNavLinks`, default chrome documents |
+| `components/site-header.tsx` | Theme-aware sticky header; nav links come from the `/__navbar` document |
+| `components/site-footer.tsx` | Dark footer shell; renders the `/__footer` document verbatim |
+| `app/(site)/layout.tsx` | Public-site layout: loads chrome documents + brand logo, wraps every public page |
+| `src/db/schema.ts` | `pagesTable` (incl. `isDynamic` flag), `formsTable`, `formSubmissionsTable` |
 | `src/index.ts` | Drizzle `db` client (Neon Postgres) |
-| `lib/actions.ts` | Server actions: `getPageContent`, `savePageContent`, `getAllPages`, `createPage` |
+| `lib/actions.ts` | Server actions: `getPageContent`, `savePageContent`, `getAllPages`, `getDynamicPages`, `createPage`, `updatePageSlug` |
+| `app/(site)/portfolio/[project]/page.tsx` | Dynamic segment serving all `/portfolio/<project>` pages |
+| `components/dynamic-page-row.tsx` | Dashboard row with inline slug editing for dynamic pages |
 | `lib/form-actions.ts` | Server actions: `getAllForms`, `getFormById`, `createForm`, `saveForm`, `submitForm` |
 | `components/form-builder.tsx` | Visual form builder (`/admin/form-builder?id=`) |
 | `components/cms-form.tsx` | Public form renderer + submission handling |

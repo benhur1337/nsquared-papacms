@@ -23,6 +23,14 @@ export const ourFileRouter = {
       return { url: file.ufsUrl };
     }),
 
+  galleryImageUploader: f({
+    image: { maxFileSize: "8MB", maxFileCount: 20 },
+  })
+    .middleware(requireSession)
+    .onUploadComplete(({ file }) => {
+      return { url: file.ufsUrl };
+    }),
+
   videoUploader: f({
     video: { maxFileSize: "256MB", maxFileCount: 1 },
   })

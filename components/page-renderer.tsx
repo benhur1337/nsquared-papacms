@@ -1,6 +1,7 @@
 import Image from "next/image";
 import { getFormById } from "@/lib/form-actions";
 import { CmsForm } from "@/components/cms-form";
+import { GalleryCarousel } from "@/components/gallery-carousel";
 import {
   containerClasses,
   getButtonStyle,
@@ -10,6 +11,7 @@ import {
   getSizedContainerStyle,
   getTypographyStyle,
   getVideoStyle,
+  toNextImageSize,
   type RenderSurface,
 } from "@/components/page-renderer-shared";
 import type { ContainerNode, PageDocument, PageNode } from "@/src/page-document";
@@ -41,11 +43,11 @@ function RenderNode({ node, surface }: { node: PageNode; surface: RenderSurface 
     return (
       <Image
         alt={node.props.alt}
-        height={node.props.height}
+        height={toNextImageSize(node.props.height)}
         src={node.props.src}
         style={getImageStyle(node)}
         unoptimized
-        width={node.props.width}
+        width={toNextImageSize(node.props.width)}
       />
     );
   }
@@ -61,6 +63,10 @@ function RenderNode({ node, surface }: { node: PageNode; surface: RenderSurface 
         style={getVideoStyle(node)}
       />
     );
+  }
+
+  if (node.type === "gallery") {
+    return <GalleryCarousel node={node} />;
   }
 
   if (node.type === "form") {

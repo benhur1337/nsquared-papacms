@@ -142,6 +142,54 @@ export function NumberInput({
   );
 }
 
+const percentPattern = /^\d+(\.\d+)?%$/;
+
+export function SizeInput({
+  label,
+  onChange,
+  value,
+}: {
+  label: string;
+  onChange: (value: number | `${number}%`) => void;
+  value: number | string;
+}) {
+  // Same local-draft pattern as NumberInput (see above) — plus this field
+  // accepts a trailing "%" for a container-relative size instead of pixels.
+  const [draft, setDraft] = useState(String(value));
+
+  useEffect(() => {
+    setDraft(String(value));
+  }, [value]);
+
+  return (
+    <label className="block text-sm">
+      <span className="mb-1.5 block font-medium text-zinc-600">{label}</span>
+      <input
+        className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm outline-none transition-colors focus:border-zinc-950 focus:ring-2 focus:ring-zinc-950/10"
+        onBlur={() => setDraft(String(value))}
+        onChange={(event) => {
+          const next = event.target.value;
+          setDraft(next);
+
+          const trimmed = next.trim();
+
+          if (percentPattern.test(trimmed)) {
+            onChange(trimmed as `${number}%`);
+            return;
+          }
+
+          const parsed = Number(trimmed);
+          if (trimmed !== "" && Number.isFinite(parsed) && parsed > 0) {
+            onChange(parsed);
+          }
+        }}
+        placeholder="px or %"
+        value={draft}
+      />
+    </label>
+  );
+}
+
 export function RemInput({
   label,
   onChange,

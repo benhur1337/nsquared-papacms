@@ -3,6 +3,7 @@
 import { useDroppable } from "@dnd-kit/react";
 import { ClipboardList } from "lucide-react";
 import { EditableText } from "@/components/editable-text";
+import { GalleryCarousel } from "@/components/gallery-carousel";
 import Image from "next/image";
 import {
   containerClasses,
@@ -13,6 +14,7 @@ import {
   getSizedContainerStyle,
   getTypographyStyle,
   getVideoStyle,
+  toNextImageSize,
   type RenderSurface,
 } from "@/components/page-renderer-shared";
 import type { ContainerNode, PageDocument, PageNode } from "@/src/page-document";
@@ -97,12 +99,12 @@ function RenderNode({
       <Image
         alt={node.props.alt}
         className={`${selectedClass} cursor-pointer`}
-        height={node.props.height}
+        height={toNextImageSize(node.props.height)}
         onClick={handleSelect}
         src={node.props.src}
         style={getImageStyle(node)}
         unoptimized
-        width={node.props.width}
+        width={toNextImageSize(node.props.width)}
       />
     );
   }
@@ -118,6 +120,16 @@ function RenderNode({
         onClick={handleSelect}
         src={node.props.src}
         style={getVideoStyle(node)}
+      />
+    );
+  }
+
+  if (node.type === "gallery") {
+    return (
+      <GalleryCarousel
+        className={`${selectedClass} cursor-pointer`}
+        node={node}
+        onClick={handleSelect}
       />
     );
   }

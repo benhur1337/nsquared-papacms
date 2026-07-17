@@ -1,4 +1,4 @@
-import type { PageDocument } from "@/src/page-document";
+import type { PageDocument, PageNode } from "@/src/page-document";
 
 // Navbar/footer documents live in the `pages` table under these reserved
 // slugs. They are excluded from the dashboard page list and never routed
@@ -8,6 +8,32 @@ export const FOOTER_SLUG = "/__footer";
 
 export function isChromeSlug(slug: string): boolean {
   return slug === NAVBAR_SLUG || slug === FOOTER_SLUG;
+}
+
+export type NavLink = { label: string; href: string };
+
+// The site header keeps its own theme-aware styling and only takes the nav
+// items (label + href) from the navbar document: every `button` block in the
+// document, in document order, becomes one nav link.
+export function extractNavLinks(document: PageDocument): NavLink[] {
+  const links: NavLink[] = [];
+
+  const visit = (node: PageNode) => {
+    if (node.type === "button") {
+      links.push({ label: node.props.text, href: node.props.href });
+      return;
+    }
+
+    if ("children" in node) {
+      for (const child of node.children) {
+        visit(child);
+      }
+    }
+  };
+
+  visit(document.root);
+
+  return links;
 }
 
 export const defaultNavbarDocument: PageDocument = {

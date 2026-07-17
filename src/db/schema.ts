@@ -1,4 +1,4 @@
-import { pgTable, integer, jsonb, varchar, timestamp } from "drizzle-orm/pg-core";
+import { pgTable, boolean, integer, jsonb, varchar, timestamp } from "drizzle-orm/pg-core";
 import type { PageDocument } from "@/src/page-document";
 import type { FormDocument, FormSubmissionData } from "@/src/form-document";
 
@@ -7,6 +7,10 @@ export const pagesTable = pgTable("pages", {
   title: varchar("title").notNull(),
   slug: varchar("slug").notNull().unique(),
   content: jsonb("content").notNull().$type<PageDocument>(),
+  // Dynamic pages are served by a Next.js dynamic route segment (e.g.
+  // app/(site)/portfolio/[project]/page.tsx), so their slug is freely
+  // editable from the dashboard without touching route files.
+  isDynamic: boolean("is_dynamic").notNull().default(false),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
@@ -26,4 +30,11 @@ export const formSubmissionsTable = pgTable("form_submissions", {
     .references(() => formsTable.id, { onDelete: "cascade" }),
   data: jsonb("data").notNull().$type<FormSubmissionData>(),
   createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+// Single-row table: site-wide settings not tied to any one page's content.
+export const settingsTable = pgTable("settings", {
+  id: integer("id").primaryKey().notNull().generatedByDefaultAsIdentity(),
+  brandLogoUrl: varchar("brand_logo_url"),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });

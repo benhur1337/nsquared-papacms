@@ -1,8 +1,57 @@
 @import "tailwindcss";
 
+/* Dark mode is toggled by adding .dark to <html> (see ThemeToggle). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+body {
+  font-family:
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    "Helvetica Neue",
+    "Noto Sans Thai",
+    Arial,
+    sans-serif;
+}
+
 .cms-button:hover {
   color: var(--cms-button-hover-color);
   background-color: var(--cms-button-hover-background);
+}
+
+/* Public CMS content canvas — keeps photography responsive and type editorial.
+   The canvas itself stays light in both themes because CMS block colors are
+   fixed hex values authored against a paper background. */
+.cms-canvas {
+  overflow-x: clip;
+}
+
+/* CMS blocks carry fixed pixel sizes from the editor. On the public canvas,
+   flex items must be allowed to shrink below those intrinsic sizes (the
+   default min-width:auto causes horizontal overflow on narrow screens). */
+.cms-canvas :is(section, div, h1, p, a) {
+  min-width: 0;
+}
+
+/* Every image fills its cell, so side-by-side images share a row equally
+   and read as a uniform grid; height follows the aspect ratio. */
+.cms-canvas img {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  height: auto;
+}
+
+.cms-canvas h1 {
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+
+.cms-canvas p {
+  line-height: 1.65;
+  max-width: 65ch;
 }
 
 /* CMS rows stack into a single column on phones. */

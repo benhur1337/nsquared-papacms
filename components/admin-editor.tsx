@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import type { ReactNode } from "react";
 import {
@@ -14,6 +15,7 @@ import {
   Braces,
   ClipboardList,
   Columns2,
+  GalleryHorizontal,
   GripVertical,
   Heading as HeadingIcon,
   Image as ImageIcon,
@@ -40,9 +42,11 @@ import {
   SaveStatusBadge,
   SectionHeading,
   SelectInput,
+  SizeInput,
   TextInput,
   type SaveStatus,
 } from "@/components/editor-ui";
+import { GalleryImagesInput } from "@/components/gallery-images-input";
 import { UploadInput } from "@/components/upload-input";
 import {
   type ContainerNode,
@@ -57,7 +61,7 @@ import {
 } from "@/src/page-document";
 
 type PaletteBlock = {
-  type: "container" | "row" | "column" | "heading" | "paragraph" | "image" | "video" | "button" | "form";
+  type: "container" | "row" | "column" | "heading" | "paragraph" | "image" | "video" | "gallery" | "button" | "form";
   label: string;
   icon: LucideIcon;
 };
@@ -70,6 +74,7 @@ const paletteBlocks: PaletteBlock[] = [
   { type: "paragraph", label: "Paragraph", icon: Pilcrow },
   { type: "image", label: "Image", icon: ImageIcon },
   { type: "video", label: "Video", icon: VideoIcon },
+  { type: "gallery", label: "Gallery", icon: GalleryHorizontal },
   { type: "button", label: "Button", icon: MousePointerClick },
   { type: "form", label: "Form", icon: ClipboardList },
 ];
@@ -83,6 +88,7 @@ const nodeIcons: Record<PageNode["type"], LucideIcon> = {
   paragraph: Pilcrow,
   image: ImageIcon,
   video: VideoIcon,
+  gallery: GalleryHorizontal,
   button: MousePointerClick,
   form: ClipboardList,
 };
@@ -421,12 +427,17 @@ export function AdminEditor({
       <main className="grid h-screen grid-cols-[260px_1fr_320px] overflow-hidden bg-zinc-100 text-zinc-950">
         <aside className="flex min-h-0 flex-col border-r border-zinc-200 bg-white">
           <div className="flex items-center justify-between gap-2 border-b border-zinc-200 px-4 py-3.5">
-            <div className="flex items-center gap-2">
-              <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-zinc-950 text-white">
+            <Link
+              aria-label="Back to dashboard"
+              className="group flex items-center gap-2"
+              href="/admin/dashboard"
+              title="Back to dashboard"
+            >
+              <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-zinc-950 text-white transition-colors group-hover:bg-zinc-800">
                 <Blocks className="h-4 w-4" />
               </div>
-              <h1 className="text-sm font-semibold tracking-tight">PapaCMS</h1>
-            </div>
+              <h1 className="text-sm font-semibold tracking-tight group-hover:underline">PapaCMS</h1>
+            </Link>
             <SaveStatusBadge isPending={isPending} saveStatus={saveStatus} />
           </div>
 
@@ -563,13 +574,13 @@ export function AdminEditor({
                   <TextInput label="Alt text" onChange={(alt) => updateSelectedProps({ alt })} value={selectedNode.props.alt} />
                 </InspectorSection>
                 <InspectorSection title="Size">
-                  <NumberInput
+                  <SizeInput
                     key={`${selectedNode.id}-width`}
                     label="Width"
                     onChange={(width) => updateSelectedProps({ width })}
                     value={selectedNode.props.width}
                   />
-                  <NumberInput
+                  <SizeInput
                     key={`${selectedNode.id}-height`}
                     label="Height"
                     onChange={(height) => updateSelectedProps({ height })}
@@ -608,6 +619,36 @@ export function AdminEditor({
                     <CheckboxInput label="Loop" onChange={(loop) => updateSelectedProps({ loop })} value={selectedNode.props.loop} />
                     <CheckboxInput label="Muted" onChange={(muted) => updateSelectedProps({ muted })} value={selectedNode.props.muted} />
                   </div>
+                </InspectorSection>
+                <InspectorSection title="Border">
+                  <BorderControls node={selectedNode} updateSelectedProps={updateSelectedProps} />
+                </InspectorSection>
+              </div>
+            ) : selectedNode.type === "gallery" ? (
+              <div className="divide-y divide-zinc-100">
+                <InspectorSection title="Images">
+                  <GalleryImagesInput
+                    images={selectedNode.props.images}
+                    onChange={(images) => updateSelectedProps({ images })}
+                  />
+                </InspectorSection>
+                <InspectorSection title="Size">
+                  <TextInput label="Width" onChange={(width) => updateSelectedProps({ width })} value={selectedNode.props.width} />
+                  <TextInput label="Height" onChange={(height) => updateSelectedProps({ height })} value={selectedNode.props.height} />
+                  <SelectInput
+                    label="Object fit"
+                    onChange={(objectFit) => updateSelectedProps({ objectFit })}
+                    options={objectFitOptions}
+                    value={selectedNode.props.objectFit}
+                  />
+                </InspectorSection>
+                <InspectorSection title="Playback">
+                  <div className="grid grid-cols-2 gap-2">
+                    <CheckboxInput label="Autoplay" onChange={(autoplay) => updateSelectedProps({ autoplay })} value={selectedNode.props.autoplay} />
+                    <CheckboxInput label="Arrows" onChange={(showArrows) => updateSelectedProps({ showArrows })} value={selectedNode.props.showArrows} />
+                    <CheckboxInput label="Dots" onChange={(showDots) => updateSelectedProps({ showDots })} value={selectedNode.props.showDots} />
+                  </div>
+                  <NumberInput label="Interval (seconds)" onChange={(interval) => updateSelectedProps({ interval })} value={selectedNode.props.interval} />
                 </InspectorSection>
                 <InspectorSection title="Border">
                   <BorderControls node={selectedNode} updateSelectedProps={updateSelectedProps} />
@@ -1047,6 +1088,26 @@ function createNode(type: PaletteBlock["type"]): PageNode {
     };
   }
 
+  if (type === "gallery") {
+    return {
+      id,
+      type,
+      props: {
+        images: [],
+        width: "100%",
+        height: "24rem",
+        objectFit: "cover",
+        autoplay: false,
+        interval: 5,
+        showArrows: true,
+        showDots: true,
+        borderWidth: "0rem",
+        borderColor: "#000000",
+        borderRadius: "0rem",
+      },
+    };
+  }
+
   if (type === "button") {
     return {
       id,
@@ -1386,6 +1447,10 @@ function getOutlineLabel(node: PageNode): string {
     return "Video";
   }
 
+  if (node.type === "gallery") {
+    return node.props.images.length > 0 ? `Gallery (${node.props.images.length})` : "Gallery";
+  }
+
   if (node.type === "section") {
     return node.props.name || "Main";
   }
@@ -1405,6 +1470,7 @@ function isPaletteBlockType(value: unknown): value is PaletteBlock["type"] {
     value === "paragraph" ||
     value === "image" ||
     value === "video" ||
+    value === "gallery" ||
     value === "button" ||
     value === "form";
 }

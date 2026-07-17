@@ -12,6 +12,7 @@ export type PageNode =
   | ParagraphNode
   | ImageNode
   | VideoNode
+  | GalleryNode
   | ButtonNode
   | FormNode;
 export type ContainerNode = SectionNode | ContainerBlockNode | RowNode | ColumnNode;
@@ -99,14 +100,16 @@ export type ParagraphNode = {
   };
 };
 
+export type ImageSize = number | `${number}%`;
+
 export type ImageNode = {
   id: string;
   type: "image";
   props: BorderProps & {
     src: string;
     alt: string;
-    width: number;
-    height: number;
+    width: ImageSize; // pixels (number) or a percentage of the container (e.g. "50%")
+    height: ImageSize;
     objectFit: ObjectFit;
   };
 };
@@ -122,6 +125,27 @@ export type VideoNode = {
     autoplay: boolean;
     loop: boolean;
     muted: boolean;
+  };
+};
+
+export type GalleryImage = {
+  id: string;
+  src: string;
+  alt: string;
+};
+
+export type GalleryNode = {
+  id: string;
+  type: "gallery";
+  props: BorderProps & {
+    images: GalleryImage[];
+    width: string;
+    height: string;
+    objectFit: ObjectFit;
+    autoplay: boolean;
+    interval: number; // seconds between slides when autoplay is on
+    showArrows: boolean;
+    showDots: boolean;
   };
 };
 
@@ -260,8 +284,8 @@ function normalizeContainerNames(node: PageNode, isRoot = false): PageNode {
       props: {
         src: isLayoutSize(node.props.src) ? node.props.src : "/next.svg",
         alt: typeof node.props.alt === "string" ? node.props.alt : "",
-        width: isPositiveNumber(node.props.width) ? node.props.width : 640,
-        height: isPositiveNumber(node.props.height) ? node.props.height : 360,
+        width: isImageSize(node.props.width) ? node.props.width : 640,
+        height: isImageSize(node.props.height) ? node.props.height : 360,
         objectFit: isObjectFit(node.props.objectFit) ? node.props.objectFit : "cover",
         ...normalizeBorderProps(node.props),
       },
@@ -279,6 +303,23 @@ function normalizeContainerNames(node: PageNode, isRoot = false): PageNode {
         autoplay: typeof node.props.autoplay === "boolean" ? node.props.autoplay : false,
         loop: typeof node.props.loop === "boolean" ? node.props.loop : false,
         muted: typeof node.props.muted === "boolean" ? node.props.muted : false,
+        ...normalizeBorderProps(node.props),
+      },
+    };
+  }
+
+  if (node.type === "gallery") {
+    return {
+      ...node,
+      props: {
+        images: normalizeGalleryImages(node.props.images),
+        width: isLayoutSize(node.props.width) ? node.props.width : "100%",
+        height: isLayoutSize(node.props.height) ? node.props.height : "24rem",
+        objectFit: isObjectFit(node.props.objectFit) ? node.props.objectFit : "cover",
+        autoplay: typeof node.props.autoplay === "boolean" ? node.props.autoplay : false,
+        interval: isPositiveNumber(node.props.interval) ? node.props.interval : 5,
+        showArrows: typeof node.props.showArrows === "boolean" ? node.props.showArrows : true,
+        showDots: typeof node.props.showDots === "boolean" ? node.props.showDots : true,
         ...normalizeBorderProps(node.props),
       },
     };
@@ -330,6 +371,10 @@ function isPageNode(value: unknown): value is PageNode {
     return isRecord(value.props);
   }
 
+  if (value.type === "gallery") {
+    return isRecord(value.props);
+  }
+
   if (value.type === "form") {
     return isRecord(value.props);
   }
@@ -374,6 +419,31 @@ function isLayoutSize(value: unknown): value is string {
 
 function isPositiveNumber(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value) && value > 0;
+}
+
+function isImageSize(value: unknown): value is ImageSize {
+  if (isPositiveNumber(value)) {
+    return true;
+  }
+
+  if (typeof value !== "string") {
+    return false;
+  }
+
+  const percent = Number(value.trim().replace(/%$/, ""));
+  return value.trim().endsWith("%") && Number.isFinite(percent) && percent > 0;
+}
+
+function normalizeGalleryImages(value: unknown): GalleryImage[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+
+  return value.filter(isRecord).map((image) => ({
+    id: typeof image.id === "string" && image.id ? image.id : `gallery-image-${crypto.randomUUID()}`,
+    src: typeof image.src === "string" && image.src ? image.src : "/next.svg",
+    alt: typeof image.alt === "string" ? image.alt : "",
+  }));
 }
 
 function isHexColor(value: unknown): value is string {

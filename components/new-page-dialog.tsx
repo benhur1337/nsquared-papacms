@@ -7,7 +7,7 @@ import { Plus, X } from "lucide-react";
 import { createPage } from "@/lib/actions";
 import { normalizeSlug } from "@/lib/slug";
 
-export function NewPageDialog() {
+export function NewPageDialog({ dynamic = false }: { dynamic?: boolean }) {
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState("");
   const [slug, setSlug] = useState("");
@@ -37,7 +37,7 @@ export function NewPageDialog() {
     setError(null);
 
     startTransition(async () => {
-      const result = await createPage(title, slug || title);
+      const result = await createPage(title, slug || title, { dynamic });
 
       if (!result.success) {
         setError(result.error);
@@ -68,7 +68,7 @@ export function NewPageDialog() {
         type="button"
       >
         <Plus className="h-4 w-4" />
-        New Page
+        {dynamic ? "New Dynamic Page" : "New Page"}
       </button>
 
       {open ? (
@@ -86,7 +86,7 @@ export function NewPageDialog() {
           >
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-sm font-semibold tracking-tight" id="new-page-dialog-title">
-                New page
+                {dynamic ? "New dynamic page" : "New page"}
               </h2>
               <button
                 aria-label="Close"
@@ -118,7 +118,7 @@ export function NewPageDialog() {
                     setSlugTouched(true);
                     setSlug(event.target.value);
                   }}
-                  placeholder="/about"
+                  placeholder={dynamic ? "/portfolio/my-project" : "/about"}
                   value={slug}
                 />
               </label>

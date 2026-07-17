@@ -26,6 +26,29 @@ export async function getAllForms() {
     .orderBy(desc(formsTable.updatedAt));
 }
 
+export async function getFormSubmissions(
+  formId: number,
+): Promise<
+  | { success: true; submissions: { id: number; data: FormSubmissionData; createdAt: Date }[] }
+  | { success: false; error: string }
+> {
+  if (!(await verifySession())) {
+    return { success: false, error: "Unauthorized. Please log in again." };
+  }
+
+  const submissions = await db
+    .select({
+      id: formSubmissionsTable.id,
+      data: formSubmissionsTable.data,
+      createdAt: formSubmissionsTable.createdAt,
+    })
+    .from(formSubmissionsTable)
+    .where(eq(formSubmissionsTable.formId, formId))
+    .orderBy(desc(formSubmissionsTable.createdAt));
+
+  return { success: true, submissions };
+}
+
 export async function getFormById(id: number) {
   const [form] = await db
     .select()

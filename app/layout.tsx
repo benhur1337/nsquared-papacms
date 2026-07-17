@@ -1,43 +1,34 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
-import { headers } from "next/headers";
-import { SiteFooter } from "@/components/site-footer";
-import { SiteNavbar } from "@/components/site-navbar";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
+// Per-site branding comes from the environment so this file stays generic:
+// set NEXT_PUBLIC_SITE_NAME / NEXT_PUBLIC_SITE_DESCRIPTION in .env.
+const siteName = process.env.NEXT_PUBLIC_SITE_NAME ?? "PapaCMS";
+const siteDescription = process.env.NEXT_PUBLIC_SITE_DESCRIPTION;
 
 export const metadata: Metadata = {
-  title: "PapaCMS",
-  description: "Light-weight MDX-based CMS",
+  title: {
+    default: siteName,
+    template: `%s | ${siteName}`,
+  },
+  ...(siteDescription ? { description: siteDescription } : {}),
 };
 
-export default async function RootLayout({
+// Applies the saved (or system) theme before first paint to avoid a flash.
+const themeInitScript = `(function(){try{var t=localStorage.getItem("theme");if(t==="dark"||(!t&&window.matchMedia("(prefers-color-scheme: dark)").matches)){document.documentElement.classList.add("dark")}}catch(e){}})();`;
+
+// Site chrome (header/footer) lives in app/(site)/layout.tsx, so admin
+// routes stay chrome-free without any pathname check here.
+export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const headersList = await headers();
-  const pathname = headersList.get("x-pathname") || "/";
-  const isAdminRoute = pathname.startsWith("/admin");
-
   return (
-    <html
-      lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
-    >
+    <html lang="en" className="h-full antialiased" suppressHydrationWarning>
       <body className="min-h-full flex flex-col">
-        {isAdminRoute ? null : <SiteNavbar />}
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
         {children}
-        {isAdminRoute ? null : <SiteFooter />}
       </body>
     </html>
   );

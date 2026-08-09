@@ -1,24 +1,28 @@
+import { notFound } from "next/navigation";
 import { getPageContent } from "@/lib/actions";
 import { getSiteSettings } from "@/lib/settings-actions";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
+import { isAppLocale } from "@/i18n/routing";
 import { extractNavLinks, FOOTER_SLUG, NAVBAR_SLUG } from "@/src/site-chrome";
 
-// Public site chrome. The CMS content canvas stays paper-toned in both themes
-// because block colors are fixed hex values authored against a light background;
-// the header and footer respond to the dark/light switch around it.
-//
-// The header's nav links, the footer's content, and the brand logo are all
-// CMS-driven: /__navbar and /__footer documents (dashboard → Layout) and the
-// settings table (dashboard → Branding).
+// Public site chrome is localized with the same (slug, locale) model as pages.
 export default async function SiteLayout({
   children,
+  params,
 }: Readonly<{
   children: React.ReactNode;
+  params: Promise<{ locale: string }>;
 }>) {
+  const { locale } = await params;
+
+  if (!isAppLocale(locale)) {
+    notFound();
+  }
+
   const [navbar, footer, settings] = await Promise.all([
-    getPageContent(NAVBAR_SLUG),
-    getPageContent(FOOTER_SLUG),
+    getPageContent(NAVBAR_SLUG, locale),
+    getPageContent(FOOTER_SLUG, locale),
     getSiteSettings(),
   ]);
 
@@ -26,10 +30,11 @@ export default async function SiteLayout({
     <div className="flex min-h-dvh flex-col bg-[#faf9f7] dark:bg-[#141210]">
       <SiteHeader
         links={navbar ? extractNavLinks(navbar.content) : undefined}
+        locale={locale}
         logoUrl={settings?.brandLogoUrl ?? null}
       />
       <main className="cms-canvas flex-1 bg-[#faf9f7]">{children}</main>
-      <SiteFooter document={footer?.content ?? null} />
+      <SiteFooter document={footer?.content ?? null} locale={locale} />
     </div>
   );
 }

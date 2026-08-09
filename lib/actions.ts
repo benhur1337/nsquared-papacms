@@ -6,14 +6,23 @@ import { normalizePageDocument, welcomePageDocument, type PageDocument } from "@
 import { FOOTER_SLUG, NAVBAR_SLUG } from "@/src/site-chrome";
 import { normalizeSlug } from "@/lib/slug";
 import { verifySession } from "@/lib/session";
+import { defaultLocale, isAppLocale, type AppLocale } from "@/i18n/routing";
 import { pagesTable } from "@/src/db/schema";
 import { db } from "@/src/index";
 
-export async function getPageContent(slug: string) {
+export async function getPageContent(
+  slug: string,
+  locale: AppLocale = defaultLocale,
+) {
   const [page] = await db
     .select()
     .from(pagesTable)
-    .where(eq(pagesTable.slug, slug))
+    .where(
+      and(
+        eq(pagesTable.slug, slug),
+        eq(pagesTable.locale, locale),
+      ),
+    )
     .limit(1);
 
   if (!page) {
@@ -26,16 +35,29 @@ export async function getPageContent(slug: string) {
   };
 }
 
-export async function savePageContent(slug: string, content: PageDocument) {
+export async function savePageContent(
+  slug: string,
+  locale: AppLocale,
+  content: PageDocument,
+) {
   if (!(await verifySession())) {
     throw new Error("Unauthorized");
+  }
+
+  if (!isAppLocale(locale)) {
+    throw new Error("Unsupported language");
   }
 
   const normalizedContent = normalizePageDocument(content);
   const [page] = await db
     .select({ id: pagesTable.id })
     .from(pagesTable)
-    .where(eq(pagesTable.slug, slug))
+    .where(
+      and(
+        eq(pagesTable.slug, slug),
+        eq(pagesTable.locale, locale),
+      ),
+    )
     .limit(1);
 
   if (page) {
@@ -56,21 +78,22 @@ export async function savePageContent(slug: string, content: PageDocument) {
             ? "Footer"
             : slug,
       slug,
+      locale,
       content: normalizedContent,
     });
   }
 
   if (slug === NAVBAR_SLUG || slug === FOOTER_SLUG) {
     // Navbar/footer render in the root layout, so every public page changes
-    revalidatePath("/", "layout");
+    revalidatePath(`/${locale}`, "layout");
   } else {
-    revalidatePath(slug);
+    revalidatePath(getLocalizedPath(slug, locale));
   }
 
   revalidatePath("/admin/dashboard");
 }
 
-export async function getAllPages() {
+export async function getAllPages(locale: AppLocale = defaultLocale) {
   return db
     .select({
       id: pagesTable.id,
@@ -83,12 +106,13 @@ export async function getAllPages() {
       and(
         notInArray(pagesTable.slug, [NAVBAR_SLUG, FOOTER_SLUG]),
         eq(pagesTable.isDynamic, false),
+        eq(pagesTable.locale, locale),
       ),
     )
     .orderBy(desc(pagesTable.updatedAt));
 }
 
-export async function getDynamicPages() {
+export async function getDynamicPages(locale: AppLocale = defaultLocale) {
   return db
     .select({
       id: pagesTable.id,
@@ -97,14 +121,19 @@ export async function getDynamicPages() {
       updatedAt: pagesTable.updatedAt,
     })
     .from(pagesTable)
-    .where(eq(pagesTable.isDynamic, true))
+    .where(
+      and(
+        eq(pagesTable.isDynamic, true),
+        eq(pagesTable.locale, locale),
+      ),
+    )
     .orderBy(desc(pagesTable.updatedAt));
 }
 
 export async function createPage(
   title: string,
   slug: string,
-  options?: { dynamic?: boolean },
+  options?: { dynamic?: boolean; locale?: AppLocale },
 ): Promise<{ success: true; slug: string } | { success: false; error: string }> {
   if (!(await verifySession())) {
     return { success: false, error: "Unauthorized. Please log in again." };
@@ -113,6 +142,11 @@ export async function createPage(
   const trimmedTitle = title.trim();
   const normalizedSlug = normalizeSlug(slug);
   const isDynamic = options?.dynamic === true;
+  const locale = options?.locale ?? defaultLocale;
+
+  if (!isAppLocale(locale)) {
+    return { success: false, error: "Unsupported language." };
+  }
 
   if (!trimmedTitle) {
     return { success: false, error: "Title is required." };
@@ -129,12 +163,16 @@ export async function createPage(
     await db.insert(pagesTable).values({
       title: trimmedTitle,
       slug: normalizedSlug,
+      locale,
       content: welcomePageDocument,
       isDynamic,
     });
   } catch (error) {
     if (isUniqueViolation(error)) {
-      return { success: false, error: `A page with slug "${normalizedSlug}" already exists.` };
+      return {
+        success: false,
+        error: `A page with slug "${normalizedSlug}" already exists in this language.`,
+      };
     }
 
     throw error;
@@ -156,7 +194,11 @@ export async function updatePageSlug(
   const normalizedSlug = normalizeSlug(slug);
 
   const [page] = await db
-    .select({ slug: pagesTable.slug, isDynamic: pagesTable.isDynamic })
+    .select({
+      slug: pagesTable.slug,
+      locale: pagesTable.locale,
+      isDynamic: pagesTable.isDynamic,
+    })
     .from(pagesTable)
     .where(eq(pagesTable.id, id))
     .limit(1);
@@ -187,23 +229,32 @@ export async function updatePageSlug(
       .where(eq(pagesTable.id, id));
   } catch (error) {
     if (isUniqueViolation(error)) {
-      return { success: false, error: `A page with slug "${normalizedSlug}" already exists.` };
+      return {
+        success: false,
+        error: `A page with slug "${normalizedSlug}" already exists in this language.`,
+      };
     }
 
     throw error;
   }
 
-  revalidatePath(page.slug);
-  revalidatePath(normalizedSlug);
+  const locale = isAppLocale(page.locale) ? page.locale : defaultLocale;
+  revalidatePath(getLocalizedPath(page.slug, locale));
+  revalidatePath(getLocalizedPath(normalizedSlug, locale));
   revalidatePath("/admin/dashboard");
 
   return { success: true, slug: normalizedSlug };
 }
 
 // A dynamic page lives under a parent path whose route is a dynamic segment
-// (app/<parent>/[param]/page.tsx), so its slug must have at least two segments.
+// (app/[locale]/(site)/<parent>/[param]/page.tsx), so its locale-free slug
+// must have at least two segments.
 function isNestedSlug(slug: string): boolean {
   return slug.split("/").filter(Boolean).length >= 2;
+}
+
+function getLocalizedPath(slug: string, locale: AppLocale): string {
+  return slug === "/" ? `/${locale}` : `/${locale}${slug}`;
 }
 
 function isUniqueViolation(error: unknown): boolean {

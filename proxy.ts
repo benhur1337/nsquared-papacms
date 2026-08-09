@@ -1,6 +1,10 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
+import createMiddleware from 'next-intl/middleware';
+import { routing } from '@/i18n/routing';
 import { decrypt, SESSION_COOKIE } from '@/lib/session';
+
+const handleI18nRouting = createMiddleware(routing);
 
 export async function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
@@ -18,21 +22,15 @@ export async function proxy(request: NextRequest) {
     if (isLoginRoute && session) {
       return NextResponse.redirect(new URL('/admin/dashboard', request.url));
     }
+
+    // Admin URLs intentionally stay outside the locale-prefixed public site.
+    return NextResponse.next();
   }
 
-  const requestHeaders = new Headers(request.headers);
-
-  // Save the current URL pathname into a custom header
-  requestHeaders.set('x-pathname', pathname);
-
-  return NextResponse.next({
-    request: {
-      headers: requestHeaders,
-    },
-  });
+  return handleI18nRouting(request);
 }
 
 export const config = {
-  // Match all operational application routes, skipping static files/APIs
-  matcher: ['/((?!_next/static|_next/image|favicon.ico|api).*)'],
+  // Match public pages and admin auth, but skip APIs, internals, and files.
+  matcher: ['/((?!api|trpc|_next|_vercel|.*\\..*).*)'],
 };

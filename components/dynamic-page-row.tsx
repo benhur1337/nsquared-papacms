@@ -6,14 +6,17 @@ import { useState, useTransition } from "react";
 import type { FormEvent, KeyboardEvent } from "react";
 import { Check, Route, X } from "lucide-react";
 import { updatePageSlug } from "@/lib/actions";
+import type { AppLocale } from "@/i18n/routing";
 
 export function DynamicPageRow({
   id,
+  locale,
   title,
   slug,
   updatedAtLabel,
 }: {
   id: number;
+  locale: AppLocale;
   title: string;
   slug: string;
   updatedAtLabel: string;
@@ -67,7 +70,7 @@ export function DynamicPageRow({
       <div className="min-w-0 flex-1">
         <Link
           className="block truncate text-sm font-medium text-zinc-900 hover:underline"
-          href={`/admin/editor?slug=${encodeURIComponent(slug)}`}
+          href={`/admin/editor?slug=${encodeURIComponent(slug)}&locale=${locale}`}
         >
           {title}
         </Link>

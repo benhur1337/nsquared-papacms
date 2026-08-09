@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { Link } from "@/i18n/navigation";
 import { getFormById } from "@/lib/form-actions";
 import { CmsForm } from "@/components/cms-form";
 import { GalleryCarousel } from "@/components/gallery-carousel";
@@ -74,6 +75,14 @@ function RenderNode({ node, surface }: { node: PageNode; surface: RenderSurface 
   }
 
   if (node.type === "button") {
+    if (node.props.href.startsWith("/")) {
+      return (
+        <Link className="cms-button" href={node.props.href} style={getButtonStyle(node)}>
+          {node.props.text}
+        </Link>
+      );
+    }
+
     return (
       <a className="cms-button" href={node.props.href} style={getButtonStyle(node)}>
         {node.props.text}

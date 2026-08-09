@@ -10,11 +10,12 @@ import {
   NAVBAR_SLUG,
 } from "@/src/site-chrome";
 import { AdminEditor } from "@/components/admin-editor";
+import { getAppLocale } from "@/i18n/routing";
 
 export default async function EditorPage({
   searchParams,
 }: {
-  searchParams: Promise<{ slug?: string }>;
+  searchParams: Promise<{ slug?: string; locale?: string }>;
 }) {
   const session = await verifySession();
 
@@ -22,14 +23,19 @@ export default async function EditorPage({
     redirect("/admin/login");
   }
 
-  const { slug: rawSlug } = await searchParams;
+  const { slug: rawSlug, locale: requestedLocale } = await searchParams;
   const slug = rawSlug || "/";
-  const [page, forms] = await Promise.all([getPageContent(slug), getAllForms()]);
+  const locale = getAppLocale(requestedLocale);
+  const [page, forms] = await Promise.all([
+    getPageContent(slug, locale),
+    getAllForms(),
+  ]);
 
   return (
     <AdminEditor
       forms={forms.map((form) => ({ id: form.id, name: form.name }))}
       initialDocument={page?.content ?? fallbackDocument(slug)}
+      locale={locale}
       slug={slug}
     />
   );

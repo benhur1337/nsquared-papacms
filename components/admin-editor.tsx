@@ -48,6 +48,7 @@ import {
 } from "@/components/editor-ui";
 import { GalleryImagesInput } from "@/components/gallery-images-input";
 import { UploadInput } from "@/components/upload-input";
+import { localeLabels, type AppLocale } from "@/i18n/routing";
 import {
   type ContainerNode,
   type FlexAlignItems,
@@ -123,10 +124,12 @@ const objectFitOptions: { label: string; value: ObjectFit }[] = [
 export function AdminEditor({
   forms,
   initialDocument,
+  locale,
   slug,
 }: {
   forms: FormSummary[];
   initialDocument: PageDocument;
+  locale: AppLocale;
   slug: string;
 }) {
   const [document, setDocument] = useState(() => normalizePageDocument(initialDocument));
@@ -351,7 +354,7 @@ export function AdminEditor({
         setSaveStatus("saving");
 
         try {
-          await savePageContent(slug, document);
+          await savePageContent(slug, locale, document);
           setSaveStatus("saved");
         } catch {
           setSaveStatus("error");
@@ -430,13 +433,16 @@ export function AdminEditor({
             <Link
               aria-label="Back to dashboard"
               className="group flex items-center gap-2"
-              href="/admin/dashboard"
+              href={`/admin/dashboard?locale=${locale}`}
               title="Back to dashboard"
             >
               <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-zinc-950 text-white transition-colors group-hover:bg-zinc-800">
                 <Blocks className="h-4 w-4" />
               </div>
-              <h1 className="text-sm font-semibold tracking-tight group-hover:underline">PapaCMS</h1>
+              <span>
+                <h1 className="text-sm font-semibold tracking-tight group-hover:underline">PapaCMS</h1>
+                <span className="block text-[10px] text-zinc-400">{localeLabels[locale]}</span>
+              </span>
             </Link>
             <SaveStatusBadge isPending={isPending} saveStatus={saveStatus} />
           </div>

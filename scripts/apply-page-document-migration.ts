@@ -44,7 +44,17 @@ async function main() {
     WHERE "slug" IS NULL
   `;
   await sql`ALTER TABLE "pages" ALTER COLUMN "slug" SET NOT NULL`;
-  await sql`CREATE UNIQUE INDEX IF NOT EXISTS "pages_slug_unique" ON "pages" ("slug")`;
+  await sql`ALTER TABLE "pages" ADD COLUMN IF NOT EXISTS "locale" varchar DEFAULT 'en'`;
+  await sql`UPDATE "pages" SET "locale" = 'en' WHERE "locale" IS NULL`;
+  await sql`ALTER TABLE "pages" ALTER COLUMN "locale" SET DEFAULT 'en'`;
+  await sql`ALTER TABLE "pages" ALTER COLUMN "locale" SET NOT NULL`;
+  await sql`ALTER TABLE "pages" DROP CONSTRAINT IF EXISTS "pages_slug_key"`;
+  await sql`ALTER TABLE "pages" DROP CONSTRAINT IF EXISTS "pages_slug_unique"`;
+  await sql`DROP INDEX IF EXISTS "pages_slug_unique"`;
+  await sql`
+    CREATE UNIQUE INDEX IF NOT EXISTS "pages_slug_locale_unique"
+    ON "pages" ("slug", "locale")
+  `;
   await sql.query(`
     ALTER TABLE "pages"
     ALTER COLUMN "content" TYPE jsonb
@@ -52,9 +62,9 @@ async function main() {
   `);
   await sql.query(
     `
-      INSERT INTO "pages" ("title", "slug", "content")
-      VALUES ('Home', '/', $1::jsonb)
-      ON CONFLICT ("slug") DO UPDATE
+      INSERT INTO "pages" ("title", "slug", "locale", "content")
+      VALUES ('Home', '/', 'en', $1::jsonb)
+      ON CONFLICT ("slug", "locale") DO UPDATE
       SET
         "title" = EXCLUDED."title",
         "content" = EXCLUDED."content",

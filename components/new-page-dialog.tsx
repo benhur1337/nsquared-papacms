@@ -6,8 +6,15 @@ import type { FormEvent, KeyboardEvent, MouseEvent } from "react";
 import { Plus, X } from "lucide-react";
 import { createPage } from "@/lib/actions";
 import { normalizeSlug } from "@/lib/slug";
+import type { AppLocale } from "@/i18n/routing";
 
-export function NewPageDialog({ dynamic = false }: { dynamic?: boolean }) {
+export function NewPageDialog({
+  dynamic = false,
+  locale,
+}: {
+  dynamic?: boolean;
+  locale: AppLocale;
+}) {
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState("");
   const [slug, setSlug] = useState("");
@@ -37,7 +44,7 @@ export function NewPageDialog({ dynamic = false }: { dynamic?: boolean }) {
     setError(null);
 
     startTransition(async () => {
-      const result = await createPage(title, slug || title, { dynamic });
+      const result = await createPage(title, slug || title, { dynamic, locale });
 
       if (!result.success) {
         setError(result.error);
@@ -46,7 +53,7 @@ export function NewPageDialog({ dynamic = false }: { dynamic?: boolean }) {
 
       const createdSlug = result.slug;
       close();
-      router.push(`/admin/editor?slug=${encodeURIComponent(createdSlug)}`);
+      router.push(`/admin/editor?slug=${encodeURIComponent(createdSlug)}&locale=${locale}`);
     });
   }
 

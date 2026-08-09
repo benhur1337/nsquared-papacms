@@ -13,21 +13,30 @@ import { getSiteSettings } from "@/lib/settings-actions";
 import { logout } from "@/lib/auth";
 import { verifySession } from "@/lib/session";
 import { BrandLogoForm } from "@/components/brand-logo-form";
+import { DashboardLocaleSwitcher } from "@/components/dashboard-locale-switcher";
 import { DynamicPageRow } from "@/components/dynamic-page-row";
 import { FormSubmissionsDialog } from "@/components/form-submissions-dialog";
 import { NewPageDialog } from "@/components/new-page-dialog";
 import { NewFormDialog } from "@/components/new-form-dialog";
+import { getAppLocale, localeLabels } from "@/i18n/routing";
 
-export default async function DashboardPage() {
+export default async function DashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ locale?: string }>;
+}) {
   const session = await verifySession();
 
   if (!session) {
     redirect("/admin/login");
   }
 
+  const { locale: requestedLocale } = await searchParams;
+  const locale = getAppLocale(requestedLocale);
+
   const [pages, dynamicPages, forms, settings] = await Promise.all([
-    getAllPages(),
-    getDynamicPages(),
+    getAllPages(locale),
+    getDynamicPages(locale),
     getAllForms(),
     getSiteSettings(),
   ]);
@@ -43,7 +52,7 @@ export default async function DashboardPage() {
             <div>
               <h1 className="text-lg font-semibold tracking-tight">Dashboard</h1>
               <p className="text-sm text-zinc-500">
-                {pages.length} page{pages.length === 1 ? "" : "s"} · {dynamicPages.length} dynamic · {forms.length} form{forms.length === 1 ? "" : "s"}
+                {localeLabels[locale]} · {pages.length} page{pages.length === 1 ? "" : "s"} · {dynamicPages.length} dynamic · {forms.length} form{forms.length === 1 ? "" : "s"}
               </p>
             </div>
           </div>
@@ -58,10 +67,14 @@ export default async function DashboardPage() {
           </form>
         </div>
 
+        <div className="mb-8 flex justify-end rounded-xl border border-zinc-200 bg-white px-4 py-3 shadow-sm">
+          <DashboardLocaleSwitcher locale={locale} />
+        </div>
+
         <section className="mb-10">
           <div className="mb-3 flex items-center justify-between gap-4">
             <h2 className="text-sm font-semibold tracking-tight text-zinc-700">Pages</h2>
-            <NewPageDialog />
+            <NewPageDialog locale={locale} />
           </div>
 
           {pages.length === 0 ? (
@@ -75,7 +88,7 @@ export default async function DashboardPage() {
                 <li key={page.id}>
                   <Link
                     className="flex items-center gap-3 px-5 py-4 transition-colors hover:bg-zinc-50"
-                    href={`/admin/editor?slug=${encodeURIComponent(page.slug)}`}
+                    href={`/admin/editor?slug=${encodeURIComponent(page.slug)}&locale=${locale}`}
                   >
                     <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-zinc-100 text-zinc-500">
                       <FileText className="h-4 w-4" />
@@ -100,7 +113,7 @@ export default async function DashboardPage() {
                 Served by a <code className="font-mono">[param]</code> route segment — edit slugs right here, no route files needed.
               </p>
             </div>
-            <NewPageDialog dynamic />
+            <NewPageDialog dynamic locale={locale} />
           </div>
 
           {dynamicPages.length === 0 ? (
@@ -116,6 +129,7 @@ export default async function DashboardPage() {
                 <DynamicPageRow
                   id={page.id}
                   key={page.id}
+                  locale={locale}
                   slug={page.slug}
                   title={page.title}
                   updatedAtLabel={formatUpdatedAt(page.updatedAt)}
